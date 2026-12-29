@@ -127,6 +127,8 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 - [ ] Two or three hues, plus `mark` for the thing that matters.
 - [ ] Look at every contact first, close up with `--crop`: feet on the ground, hands on what they hold, a body on its seat, a paw on the wall. A gap or an overlap there spoils the drawing sooner than anything else.
 - [ ] You can tell whose arm is whose. Elbows and hands stay clear of faces, and of the edge of a coat, or the contact cannot be read.
+- [ ] Every leg that does something is seen doing it: no knee behind a skirt or a box, no hand on top of a knee.
+- [ ] Straight, stiff things stay straight: a long board or a pole gets `wobble: 0.3`.
 - [ ] A number in the request is the number in the drawing: count the steps, the drops, the knocks.
 - [ ] Outlines that should hide things do. No line runs through a face or a body. A horizon, a shelf or a window edge behind somebody is `soft`, and does not touch their head. A lead or a string goes clear of the animal's back and tail.
 - [ ] Nothing important within 12 units of the edge, and the subject fills most of the page: people 80 to 100 high, not 50.

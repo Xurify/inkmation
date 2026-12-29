@@ -154,6 +154,22 @@ export function leap(t, { from, to, start = 0, up = 14, ready = 0.45, fly, land 
   return { x: lerp(from[0], to[0], u), y, crouch: down, leap: t > a && t < b ? Math.sin(Math.PI * u) : 0, tilt, push, hind, air: t > a && t < b, dir, end: b + land };
 }
 /**
+ * One step up, onto a kerb, a stair or a box: the front foot goes up, the weight moves over it, that leg lifts the body and
+ * the other foot follows. Up to 0.3 of `h` high and about 0.35 to 0.45 of `h` along.
+ *   const up = kit.climb(t, { from: [100, 150], to: [130, 130], start: 1, h: 80 });   p.person(up.x, 150, { h: 80, face: 1, ...up.pose });
+ * The points are where they stand before and after. Afterwards `up.end`; for stairs, start the next one there.
+ */
+export function climb(t, { from, to, start = 0, h = 58, seconds = 1.9 }) {
+  const dir = to[0] < from[0] ? -1 : 1, T = span(t, start, start + seconds), part = (a, b) => ease.inOut(span(T, a, b)), high = from[1] - to[1];
+  const foot = (off, a, b) => { const u = span(T, a, b), on = ease.inOut(span(u, 0.2, 1)); return [lerp(from[0], to[0], on) + off * h, lerp(from[1], to[1], ease.out(span(u, 0, 0.75))) - 0.09 * h * Math.sin(Math.PI * u) ** 1.3]; };
+  const lead = foot(0.075 * dir, 0.12, 0.44), trail = foot(-0.075 * dir, 0.56, 0.92), over = part(0.5, 0.86), ready = part(0, 0.14) * (1 - part(0.14, 0.4));
+  // Standing on the back leg the hips can only get a little ahead of it. Then the front leg takes everything.
+  const hips = [from[0] + dir * h * (0.09 * part(0.14, 0.46) - 0.02 * ready) * (1 - over) + (to[0] - from[0]) * over, from[1] - 0.355 * h + 0.012 * h * ready + 0.02 * h * part(0.38, 0.5) * (1 - over) - high * over];
+  const lean = 0.3 * part(0.3, 0.52) * (1 - part(0.62, 0.94)) + 0.04 * ready, out = part(0.05, 0.3) * (1 - part(0.7, 1)), arms = { back: [-0.15 - 0.09 * out, -0.31 - 0.05 * out], front: [0.15 + 0.2 * out, -0.31 - 0.17 * out] };
+  const mirror = ([a, b]) => [-a, b];
+  return { x: hips[0], end: start + seconds, going: T > 0 && T < 1, pose: { hips, lean, feetAt: dir > 0 ? [trail, lead] : [lead, trail], left: dir > 0 ? arms.back : mirror(arms.front), right: dir > 0 ? arms.front : mirror(arms.back) } };
+}
+/**
  * Scenery that goes past: where each repeat is when it has all moved `travel` to the left. `i` says which of the
  * `kinds` to draw, so trees need not be twins. A loop closes when it travels a whole number of gap x kinds.
  *   for (const { x, i } of kit.tiles(speed * t, 80, { kinds: 3 })) p.part(`tree${i}`, () => ...at x..., { twins: true });
@@ -811,9 +827,11 @@ export class Pen {
         const wide = outfit === 'dress' ? 0.2 : 0.135, hem = outfit === 'dress' ? 0.1 : 0.04, paint = { ...line, wash, washing: { shift: [1, 0.8], loose: 0.7 }, wobble: 0.6 };
         this.part('body', () => {
           // Sitting, a skirt lies along the thighs, so the part below the hips turns into a lap.
+          // A knee that is lifted in front takes the hem with it.
+          const lead = out.knees.reduce((a, b) => (b[0] * dir > a[0] * dir ? b : a)), raised = face && !walks && outfit === 'dress' ? clamp(((lead[0] - hip[0]) * dir - 0.08) / 0.12) * side * (1 - clamp(down * 2)) : 0;
           const lap = face ? clamp(down) : 0, w = lerp(wide, 0.125, lap), edge = lerp(hem, 0.03, lap);
           if (lap > 0.3 && outfit === 'dress') { const k = out.knees[1], e = clamp((lap - 0.3) / 0.7); this.shape([[hip[0] - dir * 0.1, hip[1] - 0.06], [lerp(hip[0], k[0], e), k[1] - 0.045], [lerp(hip[0], k[0] + dir * 0.03, e), k[1] + 0.055], [hip[0] - dir * 0.1, hip[1] + 0.03]], paint); }
-          this.shape([[-0.07, top], [0.07, top], [0.125, top + 0.12], [w, edge], [0, edge + 0.015], [-w, edge], [-0.125, top + 0.12]].map(body), paint);
+          this.shape([[-0.07, top], [0.07, top], [0.125, top + 0.12], [w, edge], [0, edge + 0.015], [-w, edge], [-0.125, top + 0.12]].map(body).map((q, i) => { const pull = raised * (i === (dir > 0 ? 3 : 5) ? 1 : i === 4 ? 0.35 : 0); return pull ? [lerp(q[0], lead[0] + dir * 0.035, pull), lerp(q[1], lead[1] + 0.035, pull)] : q; }), paint);
           if (outfit === 'coat') this.line(body([face * 0.05, top + 0.05]), body([face * 0.06, 0.02]), { tone: 'graphite', w: 0.8 });
         });
       }

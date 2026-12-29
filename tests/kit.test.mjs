@@ -253,3 +253,16 @@ test('somebody turning to face us does not flick a foot round', () => {
   const toes = (face) => run((p) => p.person(100, 150, { h: 80, face }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line && i.line.pts.every((q) => q[1] > 149)).map((i) => i.line.pts.at(-1)[0]);
   let last = toes(1); for (let f = 0.95; f >= 0; f -= 0.05) { const now = toes(f); now.forEach((x, i) => assert.ok(Math.abs(x - last[i]) < 1.5)); last = now; }
 });
+
+test('a step up: there is always a foot down that carries, and both end on top', () => {
+  for (const dir of [1, -1]) {
+    const o = { from: [100, 150], to: [100 + dir * 32, 130], start: 0.3, h: 80 }; let last;
+    for (let t = 0; t < 2.6; t += 1 / 24) {
+      const up = kit.climb(t, o), feet = up.pose.feetAt, on = (f) => (Math.abs(f[1] - 150) < 0.01 && Math.abs(f[0] - 100) < 7) || (Math.abs(f[1] - 130) < 0.01 && Math.abs(f[0] - o.to[0]) < 7), down = feet.filter(on);
+      assert.ok(down.length, `nobody holds them up at ${t}`);
+      assert.ok(down.some((f) => Math.hypot(f[0] - up.pose.hips[0], f[1] - up.pose.hips[1]) <= 0.4 * 80), `the foot that is down is out of reach at ${t}`);
+      if (last) assert.ok(Math.hypot(up.pose.hips[0] - last[0], up.pose.hips[1] - last[1]) < 4); last = up.pose.hips;
+    }
+    const end = kit.climb(9, o); assert.ok(Math.abs(end.x - o.to[0]) < 1e-9 && Math.abs(end.pose.hips[1] - (130 - 0.355 * 80)) < 1e-9);
+  }
+});
