@@ -109,9 +109,10 @@ export function joint(from, to, a, b, side = 1) {
 /** A hop: height (up is positive) and squash for time t, with a crouch before it and a settle after. */
 export function hop(t, seconds = 1, height = 20) {
   const u = ((t % seconds) + seconds) % seconds / seconds;
-  if (u < 0.2) return { y: 0, s: 1 - 0.2 * Math.sin(Math.PI * u / 0.2) };
-  if (u < 0.65) { const v = (u - 0.2) / 0.45; return { y: height * Math.sin(Math.PI * v), s: 1 + 0.12 * Math.abs(Math.cos(Math.PI * v)) }; }
-  if (u < 0.85) return { y: 0, s: 1 - 0.22 * Math.sin(Math.PI * (u - 0.65) / 0.2) };
+  // Down and up again without a jolt, up slowing and down speeding, and the shape is itself again at every change.
+  if (u < 0.25) return { y: 0, s: 1 - 0.15 * Math.sin(Math.PI * u / 0.25) ** 2 };
+  if (u < 0.7) { const v = (u - 0.25) / 0.45; return { y: height * 4 * v * (1 - v), s: 1 + 0.07 * Math.sin(TAU * v) ** 2 }; }
+  if (u < 0.95) return { y: 0, s: 1 - 0.15 * Math.sin(Math.PI * (u - 0.7) / 0.25) ** 2 };
   return { y: 0, s: 1 };
 }
 

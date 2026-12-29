@@ -163,7 +163,7 @@ test('mistakes in a scene are named', () => {
 
 test('hands and feet go to points on the page, wherever the person stands or sits', () => {
   for (const sit of [0, 1]) for (const face of [1, -1]) {
-    const x = 100 + face * (sit ? 0 : 14), leftAt = [x, 112], rightAt = [x, 118], feetAt = [[100 + face * 8, 148], [100 + face * 14, 140]]; let him;
+    const x = 100 + face * (sit ? 0 : 14), leftAt = [x, 112], rightAt = [x, 118], feetAt = [[100 + face * 8, 148], [100 + face * 9, 142]]; let him;
     run((p) => { him = p.person(100, 150, { h: 80, sit, face, leftAt, rightAt, feetAt }); }, 0, { wobble: 0, boil: 0 });
     const near = (a, b, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, `${what} ${a} not ${b}, sit ${sit}, face ${face}`);
     near(him.left, leftAt, 'left'); near(him.right, rightAt, 'right'); feetAt.forEach((q, i) => near(him.feet[i], q, `foot ${i}`));
@@ -194,4 +194,8 @@ test('a runner moves smoothly, and an animal springs off back feet that are stil
     const j = kit.leap(t, o); run((p) => { cat = p.animal(j.x, j.y, { h: 40, kind: 'cat', jump: j }); });
     const back = [...cat.feet].sort((a, b) => a[0] - b[0]).slice(0, 2); for (const q of back) assert.ok(Math.abs(q[1] - 150) < 3, `back foot at ${q} at ${t}`);
   }
+});
+
+test('a hop never changes shape at once', () => {
+  let last = kit.hop(0, 1, 10); for (let t = 0.005; t < 1; t += 0.005) { const now = kit.hop(t, 1, 10); assert.ok(Math.abs(now.s - last.s) < 0.012 && Math.abs(now.y - last.y) < 0.6, `at ${t}`); last = now; }
 });
