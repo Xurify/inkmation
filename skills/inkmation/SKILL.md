@@ -14,6 +14,16 @@ Four things together make a drawing look drawn. Lose one and it turns back into 
 
 The kit does 1 to 3. Your job is what to draw, what it means, and what to leave out.
 
+## Stay in the style
+
+This is a quick, light pen sketch, not a cartoon or a children's-book illustration. Drawings made on different days have to look like one set. Unless the user asks for another look:
+
+- **People are `p.person`,** or drawn to match it: a small round head about a quarter of the height, dot eyes, a short smile, thin line arms, the whole figure standing. If you need a hat or an apron, add it to that figure. No big heads, noses in profile, eyelashes, shaped hands or busts cut off at the waist.
+- **Animals get the same care and no more:** a clear silhouette, a dot or a short curve for the eye, no human expression.
+- **The line is thin.** 1.8 at most, for the subject only. No heavy black contour round everything.
+- **Colour is pale and there is little of it.** Washes on light paper stay at or under 2. No bright fills, painted shines or cast shadows. Night scenes need stronger washes for the subject, but the rest stays quiet.
+- **Too polished is a fault too.** Put your drawing beside `from-work.js` and `title.js`. If it looks like it came from another book, simplify it.
+
 ## What is here
 
 | Path | What it is |
@@ -98,7 +108,7 @@ Tell the user what you made, where it is and how to render it again.
 These come from real misreadings in blind reviews of teaching pictures. For an explanation, all of them apply.
 
 - **Silhouette test.** Cover the words. Could it be two things? Add the detail only it has: a cup has a handle, a book has a spine, a title label and page edges, an office has rows of windows, a clinic a cross.
-- **Things face whoever is using them.** An open book, a phone or a letter is turned to its reader, not to us. Something being handed over is closed, or turned to the person getting it.
+- **Things face whoever is using them.** A phone, a letter or an open book is turned to its reader, not to us. For books use `p.book`, which gets this right: closed when handed over, `open: true` with a `reader` when read.
 - **One gesture, one meaning.** Pointing means "look at that". A stride means going. Joined hands mean "with". A bubble means they say it.
 - **Arrows are movement or handing over.** Never time. Time is a word or a calendar.
 - **Label the phrase, not the letter.** `z práce`, not `z`. A label never repeats the caption.
@@ -109,6 +119,7 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 ## Check before you deliver
 
 - [ ] Somebody who sees only the picture says what your sentence says.
+- [ ] It looks like the same hand drew it as `from-work.js` and `title.js`.
 - [ ] There is blank paper. If every area has a wash, take half of them away.
 - [ ] Three line weights at most: about 1.8 for the subject, 1.2 for detail, 0.8 for hatching. `soft` for what is far.
 - [ ] Two or three hues, plus `mark` for the thing that matters.

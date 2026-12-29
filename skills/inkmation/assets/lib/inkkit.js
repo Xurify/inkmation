@@ -132,8 +132,8 @@ const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0
 
 export class Pen {
   /** `surface` puts filled shapes on something: see inksurface.js. */
-  constructor(surface, { view = [320, 180], wobble = 1, boil = 1, hold = 2, cycle = 3, weight = 1, step = 1.2 } = {}) {
-    Object.assign(this, { surface, view, wobble, boil, hold, cycle, weight, step });
+  constructor(surface, { view = [320, 180], wobble = 1, boil = 1, hold = 2, cycle = 3, weight = 1, step = 1.2, dark = false } = {}) {
+    Object.assign(this, { surface, view, wobble, boil, hold, cycle, weight, step, dark });
     this.begin(0);
   }
 
@@ -388,6 +388,44 @@ export class Pen {
       this.shape([[0, 0], [-2.4, -9], [-1.9, -18], [1.9, -18], [2.4, -9]], { smooth: false, wash: 'grey', w: 1.1, over: 0.2 });
       this.line([0, -1.5], [0, -8], { w: 0.7 });
     });
+  }
+
+  // ---- things people hold
+
+  /**
+   * A book, centred on (x, y), `size` tall, turned the right way for whoever has it.
+   *   open: false     closed, its cover to us: being carried or handed over
+   *   open: true      being read. `reader` says where the reader is: 1 to the right of the book, -1 to the left,
+   *                   0 behind it, looking out at us. We see the cover; the pages open towards the reader.
+   */
+  book(x, y, { size = 30, open = false, reader = 1, wash = 'red', rot = 0, name = 'book' } = {}) {
+    if (![-1, 0, 1].includes(reader)) throw new Error('p.book: reader is 1 (right of the book), -1 (left) or 0 (behind it).');
+    const k = size / 34, small = clamp(size / 30, 0.7, 1.15);
+    const o = { smooth: false, over: 0.25, wobble: 0.5 }, wet = { loose: 0.2, shift: [0, 0] };
+    const cover = { ...o, w: 1.5 * small, wash, washing: { ...wet, strength: this.dark ? 2.6 : 1.9 } };
+    // Paper is blank on a light sheet. On a dark one it has to be painted.
+    const page = { ...o, w: 1.05 * small, ...(this.dark ? { wash: 'ink', washing: { ...wet, strength: 3 } } : {}) };
+    const thin = { w: 0.9 * small, wobble: 0.5 };
+    this.part(name, () => this.at(x, y, { rot, scale: k, flip: open && reader < 0 }, () => {
+      if (!open) {
+        this.shape([[-10, -15], [13.5, -15], [13.5, 17], [-10, 17]], page);
+        this.shape([[-13, -17], [11, -17], [11, 15], [-13, 15]], cover);
+        this.line([-9, -16.5], [-9, 14.5], thin);
+        this.shape([[-4.5, -10], [6.5, -10], [6.5, -3], [-4.5, -3]], { ...page, w: 0.9 * small });
+      } else if (reader === 0) {
+        this.shape([[-22, -15], [0, -11], [22, -15], [22, 10], [0, 14], [-22, 10]], page);
+        this.shape([[-24, -13], [0, -8.5], [0, 17], [-24, 12]], cover);
+        this.shape([[0, -8.5], [24, -13], [24, 12], [0, 17]], cover);
+        this.shape([[6, -4], [17, -6], [17, 0], [6, 2]], { ...page, w: 0.9 * small });
+      } else {
+        this.shape([[-15, -8], [7, -14.5], [12, 4], [-9, 14]], cover);
+        this.shape([[-13, -7.5], [6, -12.8], [11, 4], [-8, 13]], page);
+        this.shape([[-14, -9], [10, -5.5], [15, 14], [-8, 13]], page);
+        this.shape([[-15, -7], [10, -3], [15, 17], [-9, 15]], cover);
+        this.line([-11.8, -6], [-6, 14.6], thin);
+        this.shape([[-4, -1], [5, 0.4], [6.4, 5.4], [-2.6, 4.2]], { ...page, w: 0.9 * small });
+      }
+    }));
   }
 
   // ---- people

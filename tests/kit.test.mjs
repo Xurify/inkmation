@@ -60,6 +60,21 @@ test('an elbow hangs below a hand held out, and points outward when the hand han
 
 test('a blot hides the line under it', () => { const out = run((p) => p.blot(kit.oval(50, 50, 9, 9))); assert.ok(out[0].cut && out[1].tone === 'ink'); });
 
+test('an open book turns its pages to the reader, and hides them from us', () => {
+  const calm = { wobble: 0, boil: 0 };
+  // The spine is the line just before the four sides of the label. It is on the far side from the reader.
+  const spine = (reader) => run((p) => p.book(100, 100, { size: 34, open: true, reader }), 0, calm).filter((i) => i.line).at(-5).line.pts[0][0];
+  assert.ok(spine(1) < 92 && spine(-1) > 108, `${spine(1)} ${spine(-1)}`);
+  const red = (o) => run((p) => p.book(100, 100, o), 0, calm).reduce((n, i, k) => (i.tone === 'red' ? k : n), -1);
+  for (const o of [{}, { open: true, reader: 1 }, { open: true, reader: 0 }]) assert.ok(red(o) > 3, 'a cover goes on after the pages');
+  assert.throws(() => run((p) => p.book(0, 0, { open: true, reader: 'fox' })), /reader is/);
+});
+
+test('a page of a book is painted on dark paper and left blank on light', () => {
+  const inks = (dark) => run((p) => p.book(100, 100), 0, { dark }).filter((i) => i.tone === 'ink' && !i.line).length;
+  assert.equal(inks(false), 0); assert.ok(inks(true) > 0);
+});
+
 test('no cap punches a hole: every shape in a stroke winds the same way', () => {
   const area = (s) => s.reduce((a, q, i) => { const r = s[(i + 1) % s.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0);
   for (const to of [[90, 10], [10, 90], [-70, 30], [15, -60]]) { const signs = run((p) => p.line([10, 10], to))[0].shapes.map((s) => Math.sign(area(s))); assert.equal(new Set(signs).size, 1); }

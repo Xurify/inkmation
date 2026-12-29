@@ -51,6 +51,15 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })`, `kit.rect(x, y, w, h)`, `
 - `walk`: the step phase. Move them `kit.stride(h)` per whole phase and the feet do not slide.
 - `name`: give each person their own.
 
+## Books
+
+`p.book(x, y, { size, open, reader, wash, rot })` is centred on (x, y) and `size` tall. Use it for every book: drawn by hand they come out with the pages turned to us, and nobody in the picture can read them.
+
+- **Handed over or carried:** leave it closed. The cover faces us.
+- **Being read:** `open: true`, and say where the reader is. `reader: 1` is somebody to the right of the book, looking left. `-1` is somebody to its left. `0` is somebody behind it, looking out at us.
+- **Holding it:** draw the body, then the book, then the near hand on top. Hands go on the sides of a closed book (0.35 of `size` from the centre). For `reader: 1` or `-1` the hand goes on the edge nearest the reader, 0.4 of `size` towards them and 0.25 down. For `0`, one hand on each side, 0.65 out.
+- Keep the reader's nose clear of the pages, and their eyes on them.
+
 ## Lessons
 
 - Draw the thing that makes it that thing. A lump with a curve for the haunch is a cat lying down. Without the curve it is a loaf.
