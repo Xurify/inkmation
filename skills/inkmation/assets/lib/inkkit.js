@@ -740,6 +740,7 @@ export class Pen {
    *   leftAt, rightAt, feetAt: the same as points on the page: a handlebar, a pedal, somebody else's hand
    *            a third number, 0 to 1, is how far the hand has got there from where it was: it swings round the shoulder
    *   load: [left, right], 0 to 1: how heavy what that hand carries is. The arm hangs straight and the body leans away
+   *   over: 'left' or 'right': that arm goes in front of the face, for a sneeze, a yawn, a hand over the eyes
    *   carry: { size: [w, h], down, bend, grip, draw: (x, y, w, h) => { ... } }  something big in both hands, side on. `down`: 0 at the chest
    *            to 1 on the ground. The body bends to it by itself; the hands stay where they took hold. draw gets the middle of its base
    *   astride: () => { ... } draws what is between their legs: a bicycle, a horse
@@ -747,7 +748,7 @@ export class Pen {
    * Returns where things ended up, on the same page units you called it with: { left, right, head, neck, hip, lap, knees, feet }.
    * Hang what they carry on those points and it stays in the hand.
    */
-  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, leftAt, rightAt, feetAt, load = [0, 0], carry, holds, astride, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
+  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, leftAt, rightAt, feetAt, load = [0, 0], carry, over, holds, astride, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
     if (hips) { x = hips[0] + face * 0.21 * sit * h; ground = hips[1] + lerp(0.355, seat + 0.025, sit) * h; }
     const local = (q) => [(q[0] - x) / h, (q[1] - ground) / h];
     if (feetAt) feet = feetAt.map(local);
@@ -821,7 +822,7 @@ export class Pen {
       const far = face && !stick ? (dir > 0 ? 1 : 0) : -1, behind = far >= 0 && ((walks && !(far ? rightAt ?? right : leftAt ?? left)) || (arms[far].to[0] - arms[far].from[0]) * dir > -0.2);
       const callback = (what, fn) => { const m = this.m; this.m = outer; try { this.part(what, () => fn(results())); } finally { this.m = m; } }, back = dir > 0 ? 1 : 0;
       if (astride) { leg(back); callback('astride', astride); leg(1 - back); } else { leg(0); leg(1); }
-      if (behind) arm(far);
+      if (behind && over !== (far ? 'right' : 'left')) arm(far);
       if (stick) this.line(body([0, -0.355]), hip, line);
       else {
         const wide = outfit === 'dress' ? 0.2 : 0.135, hem = outfit === 'dress' ? 0.1 : 0.04, paint = { ...line, wash, washing: { shift: [1, 0.8], loose: 0.7 }, wobble: 0.6 };
@@ -838,7 +839,8 @@ export class Pen {
       const neck = body([0, top - 0.045]), turn = tip * 0.6 + dir * nod, lx = face * 0.05, night = this.dark && tone === 'ink', dark = hairTone ?? (night ? '#39404d' : tone), ink = night ? '#141820' : tone;
       out.neck = neck; out.lap = [(hip[0] + out.knees[1][0]) / 2, Math.min(hip[1], out.knees[1][1]) - 0.03]; out.head = [neck[0] + Math.sin(turn) * r, neck[1] - Math.cos(turn) * r]; out.hip = hip; out.tilt = turn;
       if (holds) callback('holds', holds);
-      for (const i of [0, 1]) if (!behind || i !== far) arm(i);
+      const front = over === 'right' ? 1 : over === 'left' ? 0 : -1;
+      for (const i of [0, 1]) if (i !== front && (!behind || i !== far)) arm(i);
       this.part('head', () => this.at(neck[0], neck[1], { rot: turn }, () => {
         const cy = -r;
         const rim = (points) => { if (night) this.curve([...points, points[0], points[1]], { tone, w: 1.1, wobble: 0.4 }); };
@@ -857,6 +859,7 @@ export class Pen {
         if (curve !== undefined) this.curve([[lx - 0.04, cy + 0.07 - curve / 2], [lx, cy + 0.07 + curve / 2], [lx + 0.04, cy + 0.07 - curve / 2]], { tone: ink, w: 1 });
         if (mouth === 'open') this.blot(oval(lx, cy + 0.075, 0.026, 0.03), { tone: ink, wobble: 0.3 }); });
       }));
+      if (front >= 0) arm(front);
     }));
     return results();
   }

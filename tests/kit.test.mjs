@@ -266,3 +266,8 @@ test('a step up: there is always a foot down that carries, and both end on top',
     const end = kit.climb(9, o); assert.ok(Math.abs(end.x - o.to[0]) < 1e-9 && Math.abs(end.pose.hips[1] - (130 - 0.355 * 80)) < 1e-9);
   }
 });
+
+test('an arm can go in front of the face', () => {
+  const order = (over, face) => { const seen = [], s = recorder(), p = new kit.Pen(s), fill = s.fill.bind(s); s.fill = (...q) => { seen.push(p.scope); return fill(...q); }; p.begin(0); p.person(100, 150, { h: 80, face, over, right: [0.1, -0.7] }); return seen; };
+  for (const face of [1, 0, -1]) { const o = order('right', face); assert.ok(o.at(-1).endsWith('arm1')); assert.equal(o.filter((k) => k.endsWith('arm1')).length, order(undefined, face).filter((k) => k.endsWith('arm1')).length); assert.ok(!order(undefined, face).at(-1).endsWith('arm1')); }
+});
