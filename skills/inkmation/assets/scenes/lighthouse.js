@@ -4,7 +4,7 @@ export const meta = { seconds: 6, paper: 'night', still: 0.5, alt: 'A lighthouse
 const wave = (y, amp, n, move, x0, x1) => Array.from({ length: Math.round((x1 - x0) / 7) + 1 }, (_, i) => { const x = x0 + i * 7, a = (x / 320) * n - move; return [x, y - amp * (1 - 2 * Math.abs(Math.sin(Math.PI * a)) ** 0.8)]; });
 
 export function draw(p, t, { kit, seconds, bounds: b }) {
-  const { TAU, sway, clamp } = kit, x0 = b.x0 - 14, x1 = b.x1 + 14, lamp = [232, 48], turn = TAU * t / seconds;
+  const { TAU, sway, clamp } = kit, x0 = b.x0 - 14, x1 = b.x1 + 14, lamp = [232, 48], turn = TAU * (t + 1 / 48) / seconds; // never exactly edge on
 
   p.part('sky', () => {
     p.wash([[x0, b.y0 - 9], [x1, b.y0 - 9], [x1, 120], [x0, 120]], 'sky', { smooth: false, strength: 0.5 });
