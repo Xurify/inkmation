@@ -16,10 +16,11 @@ export function draw(p, t, { kit, seconds, bounds: b }) {
   p.part('beam', () => {
     for (const s of [1, -1]) {
       const c = Math.cos(turn) * s, near = clamp(1 - Math.abs(c)), dir = c < 0 ? -1 : 1, len = 280 * Math.abs(c) ** 0.7;
-      if (len < 26) continue;
+      if (len < 10) continue;
       const [x, y] = lamp, end = 15 + 20 * near;
       p.wash([[x, y - 3], [x + dir * len, y - end - 2], [x + dir * len, y + end], [x, y + 3]], 'ochre', { smooth: false, strength: 0.75 + 0.5 * near, shift: [0, 0] });
-      for (const k of [-0.7, 0.05, 0.75]) p.line([x + dir * 14, y + k * 3], [x + dir * len * (0.72 + 0.1 * k), y + k * end * 0.72], { tone: 'ochre', w: 0.8, alpha: 0.7 });
+      const open = clamp(len / 110); // short and flat as it comes towards us, so it never pops
+      for (const k of [-0.7, 0.05, 0.75]) p.line([x + dir * Math.min(14, len * 0.4), y + k * 3 * open], [x + dir * len * (0.72 + 0.1 * k), y + k * end * 0.72 * open], { tone: 'ochre', w: 0.8, alpha: 0.7 });
     }
   });
 
