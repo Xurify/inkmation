@@ -740,7 +740,7 @@ export class Pen {
    *   leftAt, rightAt, feetAt: the same as points on the page: a handlebar, a pedal, somebody else's hand
    *            a third number, 0 to 1, is how far the hand has got there from where it was: it swings round the shoulder
    *   load: [left, right], 0 to 1: how heavy what that hand carries is. The arm hangs straight and the body leans away
-   *   over: 'left' or 'right': that arm goes in front of the face, for a sneeze, a yawn, a hand over the eyes
+   *   over: 'left' or 'right': that arm goes in front of the face. It is a line: it hides nothing
    *   carry: { size: [w, h], down, bend, grip, draw: (x, y, w, h) => { ... } }  something big in both hands, side on. `down`: 0 at the chest
    *            to 1 on the ground. The body bends to it by itself; the hands stay where they took hold. draw gets the middle of its base
    *   astride: () => { ... } draws what is between their legs: a bicycle, a horse
