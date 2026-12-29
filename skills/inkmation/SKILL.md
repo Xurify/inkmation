@@ -79,7 +79,8 @@ npm install --prefix <skill folder>                              # once: one pac
 node <skill>/scripts/render.mjs scene.js --still 2 --out out/a   # about half a second
 node <skill>/scripts/render.mjs scene.js --sheet 6               # six poses on one image
 node <skill>/scripts/render.mjs scene.js --still 2 --crop 100,60,50,30
-node <skill>/scripts/render.mjs scene.js --loopcheck
+node <skill>/scripts/render.mjs scene.js --motioncheck           # jumps, dead stops, things that pop in
+node <skill>/scripts/render.mjs scene.js --loopcheck             # for a loop
 ```
 
 Expect two or three rounds. Fix the biggest thing first: silhouette, then pose, then face, then colour.
@@ -129,4 +130,4 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 - [ ] Faces read at the delivered size, and look where the person is going.
 - [ ] Movement has poses that hold. If everything sways, make most of it stop.
 - [ ] `--sheet 12`: you can tell the story from the poses alone, feet that are down do not slide, and nothing that is held leaves the hand.
-- [ ] A loop passes `--loopcheck`. A clip that ends holds its last pose for a second or more.
+- [ ] `--motioncheck` finds nothing you did not mean. A loop passes `--loopcheck`. A clip that ends holds its last pose for a second or more.

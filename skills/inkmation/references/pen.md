@@ -51,7 +51,7 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, cloc
 - `sit`: 0 standing to 1 sitting. The feet stay where they are and the hips go back 0.15 of `h`. `p.chair(x, ground, { h, face })` with the same `x`, `h` and `face` is under them. For your own bench or bed, put its top 0.18 of `h` up, or say `seat`.
 - `lean`: the body forward (+) or back (-). `nod`: the head down (+) or up (-). Small numbers: 0.1 is a mood, 0.3 is bending over something.
 - `feet: [[x, y], [x, y]]`: put the feet somewhere yourself, for a kick, a pedal or a step. `lift`: how far the body is off the ground.
-- `walk`: the step phase. Move them `kit.stride(h)` per whole phase and the feet do not slide.
+- `walk`: a `kit.stroll(...)` to go somewhere, or a phase to walk on the spot: see motion.md.
 - `name`: give each person their own.
 
 **It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
@@ -60,13 +60,13 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, cloc
 
 `p.animal(x, ground, { kind, h })` is a dog, a cat or a fox side on. `h` is the height of its back. Use it before you draw one yourself: four legs that walk are hard.
 
-- `walk`: move it `kit.pace(h)` per whole phase. `sit`, `crouch`, `lie`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `stripes: true` for a tabby. `collar: 'mark'`.
+- `walk`: as for a person, with `legs: 4` in the stroll. `sit`, `crouch`, `lie`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `stripes: true` for a tabby. `collar: 'mark'`.
 - It returns `head`, `nose`, `collar`, `back`, `tail` and `feet`. A lead is a curve from `her.right` to `dog.collar` with a point in the middle that hangs lower.
 - Next to somebody of height 60: a dog 24 to 30, a cat 16, a fox 20.
 
 ## Limbs and hands
 
-- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.joint(from, to, a, b, side)` finds an elbow.
+- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.joint(from, to, a, b, side)` finds an elbow or a knee: `side` 1 bends it clockwise from the straight line, -1 the other way.
 - `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `point`. Draw the handle first, then the hand over it. Only for close-ups: somebody drawn whole has arms that end in a line.
 
 ## Books
@@ -75,6 +75,7 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, cloc
 
 - **Handed over or carried:** leave it closed. The cover faces us.
 - **Being read:** `open: true`, and say where the reader is. `reader: 1` is somebody to the right of the book, looking left. `-1` is somebody to its left. `0` is somebody behind it, looking out at us.
+- **Turning a page:** `turn` from 0 to 1, for `reader` 1 or -1.
 - **Holding it:** draw the body, then the book, then the near hand on top. Hands go on the sides of a closed book (0.35 of `size` from the centre). For `reader: 1` or `-1` the hand goes on the edge nearest the reader, 0.4 of `size` towards them and 0.25 down. For `0`, one hand on each side, 0.65 out.
 - Keep the reader's nose clear of the pages, and their eyes on them.
 

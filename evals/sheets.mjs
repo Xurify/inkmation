@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), dir = path.resolve(process.argv[2] ?? '.');
 const { createCanvas } = createRequire(path.join(here, '../skills/inkmation/package.json'))('@napi-rs/canvas');
+const { motionCheck, say } = await import(pathToFileURL(path.join(here, '../skills/inkmation/scripts/motion.mjs')).href);
 const briefs = Object.values(JSON.parse(fs.readFileSync(path.join(here, 'briefs.json'), 'utf8'))).flat();
 const runs = fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, 'TASK.md'))).sort();
 const out = path.join(dir, 'review'), key = {}, rows = [];
@@ -36,7 +37,7 @@ for (const run of runs) for (const b of briefs) {
     poses.forEach((c, i) => x.drawImage(c, (i % cols) * (W + 8), Math.floor(i / cols) * (H + 8)));
     fs.writeFileSync(path.join(out, `${n}.png`), sheet.toBuffer('image/png'));
     const still = move.filter((m) => m < 0.4).length / move.length;
-    rows.push({ id: b.id, facts: `${stage.frames / stage.meta.fps}s  blank paper ${Math.round(100 - far(paper, last))}%  still ${Math.round(still * 100)}% of the time  movement ${move.map((m) => Math.min(9, Math.round(m))).join('')}  lines ${fs.readFileSync(file, 'utf8').split('\n').length}` });
+    rows.push({ id: b.id, facts: `${stage.frames / stage.meta.fps}s  blank paper ${Math.round(100 - far(paper, last))}%  still ${Math.round(still * 100)}% of the time  movement ${move.map((m) => Math.min(9, Math.round(m))).join('')}  lines ${fs.readFileSync(file, 'utf8').split('\n').length}${motionCheck(mod).slice(0, 5).map((e) => `\n            ${say(e)}`).join('')}` });
   } catch (e) { rows.push({ id: b.id, facts: `BROKEN: ${e.message}` }); }
 }
 fs.writeFileSync(path.join(out, 'key.json'), JSON.stringify(key, null, 1));

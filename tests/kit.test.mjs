@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as kit from '../skills/inkmation/assets/lib/inkkit.js';
 import { glyph } from '../skills/inkmation/assets/lib/inkfont.js';
+import { motionCheck } from '../skills/inkmation/scripts/motion.mjs';
 import { createStage } from '../skills/inkmation/assets/lib/inkstage.js';
 
 const recorder = () => ({ out: [], fill(shapes, tone, o = {}) { this.out.push({ shapes, tone, line: o.line }); }, cut(pts) { this.out.push({ cut: pts }); } });
@@ -80,6 +81,22 @@ test('animals: a paw on the ground stays put while the body walks over it', () =
   const paw = (phase) => { let dog; run((p) => { dog = p.animal(100 + phase * kit.pace(30), 150, { h: 30, walk: phase }); }); return dog.feet[0]; };
   const xs = [0.05, 0.2, 0.35, 0.5].map((u) => paw(u)[0]); assert.ok(Math.max(...xs) - Math.min(...xs) < 0.01, xs.join(' '));
   assert.throws(() => run((p) => p.animal(0, 0, { kind: 'cow' })), /no kind called "cow"/);
+});
+
+test('stroll: starts and ends standing, never slides a foot that is down, and stops where it was told', () => {
+  for (const [from, to] of [[40, 210], [200, 185]]) {
+    const o = { from, to, start: 0.5, h: 60 }, at = (t) => kit.stroll(t, o), end = at(0).end, home = (t) => at(t).feet.map((f) => +(at(t).x + f[0] * 60).toFixed(3));
+    assert.equal(at(0).x, from); assert.ok(Math.abs(at(end + 1).x - to) < 1e-9); assert.ok(at(end + 1).feet.every((f) => f[1] === 0)); assert.equal(at(end + 1).going, false);
+    for (let t = 0.8; t < end - 0.5; t += 1 / 24) { const [a, b] = [at(t), at(t + 1 / 24)]; for (const i of [0, 1]) if (a.feet[i][1] === 0 && b.feet[i][1] === 0) assert.ok(Math.abs(home(t)[i] - home(t + 1 / 24)[i]) < 0.35, `foot ${i} slid at ${t}`); }
+  }
+});
+
+test('motionCheck names a jump and a thing that pops in, and lets clean movement pass', () => {
+  const scene = (x, extra = () => {}) => ({ meta: { seconds: 3, loop: false }, draw: (p, t) => { p.part('box', () => p.line([x(t), 50], [x(t) + 30, 50])); extra(p, t); } });
+  assert.deepEqual(motionCheck(scene((t) => 40 + 80 * kit.ease.inOut(kit.span(t, 0.5, 2)))), []);
+  const jump = motionCheck(scene((t) => (t < 1 ? 40 : 90))); assert.equal(jump[0].kind, 'jump'); assert.deepEqual(jump[0].what, ['box']); assert.ok(Math.abs(jump[0].t - 1) < 0.1);
+  const pop = motionCheck(scene(() => 40, (p, t) => { if (t >= 2) p.part('new', () => p.line([50, 90], [150, 90])); })); assert.equal(pop[0].kind, 'pop'); assert.equal(pop[0].t, 2);
+  assert.deepEqual(motionCheck(scene(() => 40, (p, t) => p.drawOn(kit.span(t, 1, 2), () => p.line([50, 90], [150, 90])))), []);
 });
 
 test('a blot hides the line under it', () => { const out = run((p) => p.blot(kit.oval(50, 50, 9, 9))); assert.ok(out[0].cut && out[1].tone === 'ink'); });

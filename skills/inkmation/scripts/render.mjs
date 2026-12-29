@@ -9,6 +9,7 @@
 //   node render.mjs scene.js --mp4 --webp --gif     the clip (needs ffmpeg)
 //   node render.mjs scene.js --svg 3 [--drawn 2]    one frame as SVG; --drawn makes it draw itself in that many seconds
 //   node render.mjs scene.js --loopcheck            does the last frame lead into the first?
+//   node render.mjs scene.js --motioncheck          does anything jump, or pop in or out?
 //   node render.mjs scene.js --still 1.5 --watch    draw it again on every save
 //
 //   --out path/name   --size hd|fullhd|4k|square|post|reel|1280x720   --width 640 (webp, gif)
@@ -21,13 +22,14 @@ import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createStage } from '../assets/lib/inkstage.js';
+import { motionCheck, say } from './motion.mjs';
 
 const SIZES = { small: [640, 360], hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], square: [1080, 1080], post: [1080, 1350], reel: [1080, 1920] };
 const str = { type: 'string' }, bool = { type: 'boolean' };
 const fail = (m) => { console.error(m); process.exit(1); };
 let args;
 try {
-  args = parseArgs({ allowPositionals: true, options: { still: str, crop: str, zoom: str, over: str, sheet: str, blind: bool, mp4: bool, webp: bool, gif: bool, svg: str, drawn: str, loopcheck: bool, watch: bool, out: str, size: str, width: str, paper: str, clear: bool, seconds: str, fps: str, help: bool } });
+  args = parseArgs({ allowPositionals: true, options: { still: str, crop: str, zoom: str, over: str, sheet: str, blind: bool, mp4: bool, webp: bool, gif: bool, svg: str, drawn: str, loopcheck: bool, motioncheck: bool, watch: bool, out: str, size: str, width: str, paper: str, clear: bool, seconds: str, fps: str, help: bool } });
 } catch (e) { fail(e.message); }
 const { values: o, positionals: files } = args;
 if (o.help || !files.length) {
@@ -117,6 +119,11 @@ if (o.loopcheck) {
   if (wrap > big * 1.35) process.exitCode = 2;
 }
 
+if (o.motioncheck) {
+  const found = motionCheck(mod, overrides);
+  console.log(found.length ? `Look at these moments. A kick or a landing may be sharp on purpose; a limb that flips or a thing that pops in is a fault.\n${found.slice(0, 12).map(say).join('\n')}${found.length > 12 ? `\nand ${found.length - 12} more` : ''}` : 'nothing jumps or pops');
+}
+
 // ---- clips
 const clips = ['mp4', 'webp', 'gif'].filter((k) => o[k]);
 if (clips.length) {
@@ -139,4 +146,4 @@ if (clips.length) {
     console.log(`${base}.${kind}  ${Math.round(fs.statSync(`${base}.${kind}`).size / 1024)} KB`);
   }
 }
-if (![o.still, o.sheet, o.svg, o.loopcheck, ...clips].some(Boolean)) fail('Say what to make: --still 1, --sheet 6, --mp4, --webp, --gif, --svg 1 or --loopcheck.');
+if (![o.still, o.sheet, o.svg, o.loopcheck, o.motioncheck, ...clips].some(Boolean)) fail('Say what to make: --still 1, --sheet 6, --mp4, --webp, --gif, --svg 1, --loopcheck or --motioncheck.');

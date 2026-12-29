@@ -22,7 +22,7 @@ What is left out of a key stays as it was, and the same pose twice is a hold. Ha
 2. **Warn, act, settle.** Crouch before a jump, draw back before a kick, breathe in before a sigh: 0.2 to 0.3 s. After it, 0.2 s of settling.
 3. **The body leads, the rest trails.** Head and hips go first. Hair, a scarf, a tail or a bag use the same keys read a little late: `kit.keys(t - 0.08, list)`.
 4. **Weight shows in the time.** Heavy things start slowly and stop slowly. Falling speeds up: `'in'`. Nothing alive moves at one speed, except a steady walk.
-5. **What touches the ground stays put.** Feet, chair legs and paws do not slide. Move `x` only while `walk` runs, and take the phase from the distance: `walk = (x - start) / kit.stride(h)`.
+5. **What touches the ground stays put.** Feet, chair legs and paws do not slide: use `kit.stroll` below.
 6. **What is held stays held.** Draw it at the point `p.person` or `p.animal` returned, never at a point you worked out twice.
 7. **Never fade or swap a drawing.** A thing arrives by moving, growing or being drawn.
 8. **Then leave it alone.** Hold the last pose for a second. No swaying to fill the time.
@@ -31,7 +31,9 @@ What is left out of a key stays as it was, and the same pose twice is a hold. Ha
 - **Drawing on.** `p.drawOn(u, fn, { pen: true })` draws `fn` up to `u`, in the order written. Ease it: `ease.inOut(span(t, 0, 2))`. Two seconds is right for most drawings. Finish drawing before anything moves. One `drawOn` inside another gives up its own timing: the outer one decides.
 - **Timing.** `kit.span(t, a, b)` is 0 to 1 between two times. Shape it with `ease.in`, `out`, `inOut` or `back` (goes past, then settles).
 - `kit.hop(t, seconds, height)` returns `{ y, s }` for a whole hop.
-- **Walking.** `walk = distance / kit.stride(h)`. See `from-work.js`.
+- **Walking somewhere:** `const go = kit.stroll(t, { from, to, start, h })`, then `p.person(go.x, ground, { h, face, walk: go })`. Every foot lands once, stays, and the last step brings the feet together. `go.end` is when it is over: start the next key there. Give the same `h` to both. For `p.animal` add `legs: 4`. Leave `seconds` out and the pace is natural; a walk that has to hurry should cover less ground instead.
+- **Walking on the spot,** with the scenery going past, for a loop: `walk: turns * t / seconds` with a whole number of `turns`, about one a second. The ground moves `turns * kit.stride(h)` in that time (`kit.pace(h)` for an animal). Two walkers in one loop need speeds that match: give the shorter one more turns.
+- **Scenery going past:** `kit.tiles(travel, gap, { kinds })` lists where each repeat is. Over one loop `travel` must be a whole number of `gap * kinds`. Things further away go slower.
 
 ## Loops
 
@@ -41,6 +43,8 @@ The drawing at `t = seconds` must match the one at 0.
 - Things that travel must cover a whole number of their own spacings in one loop.
 - `seconds` should be a multiple of 0.5, or the boil shows one tracing for an uneven time.
 - `--loopcheck` compares the wrap with an ordinary step.
+
+**For every clip, run `--motioncheck`.** It follows each line from frame to frame and names the moment and the part when something jumps, stops dead, or pops in or out.
 
 A story that draws itself is not a loop. Set `loop: false`: on a page it stops at its last pose and goes on boiling.
 
