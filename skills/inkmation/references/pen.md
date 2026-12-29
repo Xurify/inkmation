@@ -47,7 +47,7 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })`, `kit.rect(x, y, w, h)`, `
 
 - `outfit`: `coat`, `dress`, `stick`. `hair`: `short`, `bun`, `long`, `none`. `wash`: the clothes.
 - `face`: 1 right, -1 left, 0 at you. `mouth`: `smile`, `open`, `none`. `blink: true`.
-- `left`, `right`: where that hand is, from the feet, in heights. `[0.4, -0.8]` is up and out. Elbows bend themselves. Arms reach 0.35 from the shoulder: about 0.43 out from the feet on their own side, 0.26 across the body. Two people holding hands stand about 0.8 heights apart or less, and each gets the same page point.
+- `left`, `right`: the hand on that side of the page, whichever way they face. Where it is, from the feet, in heights. `[0.4, -0.8]` is up and out. Elbows bend themselves. Arms reach 0.35 from the shoulder: about 0.43 out from the feet on their own side, 0.26 across the body. Two people holding hands stand about 0.8 heights apart or less, and each gets the same page point.
 - `walk`: the step phase. Move them `kit.stride(h)` per whole phase and the feet do not slide.
 - `name`: give each person their own.
 
