@@ -6,7 +6,7 @@ const rdp=(p,e)=>{if(p.length<3)return p;const [a,b]=[p[0],p.at(-1)],L=Math.hypo
 const along=(p)=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
 /** Points close enough together that a spline through them keeps the shape, far enough apart that the pen stays loose. */
 const settle=(p,e,most)=>{const k=rdp(p,e),o=[k[0]];for(let i=1;i<k.length;i++){const a=o.at(-1),b=k[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/most);if(n>1){const i0=p.indexOf(k[i-1]),i1=p.lastIndexOf(b);for(let c=1;c<n;c++)o.push(p[Math.round(i0+(i1-i0)*c/n)]);}o.push(b);}return o;};
-export function trace({pose,M},{front,edge,skip=[],nails:shown=[1,2,3,4,5],cut=0.012,step=0.0042,least=1.5,soft=0.42}={}){
+export function trace({pose,M},{front,edge,quiet,skip=[],nails:shown=[1,2,3,4,5],cut=0.012,step=0.0042,least=1.5,soft=0.42}={}){
   const hand=posed(pose),o={W:2100,H:1700,ppm:PPM,ox:260,oy:850,only:[0,1,2,3,4,5].filter(q=>!skip.includes(q))},r=render(hand,M,o),{W,H,z,id,jn}=r,wristX=ap(M,[0,0,-cut]),N=W*H;
   // Cut the hand off square at the wrist: the arm carries on from there.
   const ax=[M[8],M[9]].map(v=>-v),al=Math.hypot(...ax),A=ax.map(v=>v/al),w0=[o.ox+wristX[0]*PPM,o.oy+wristX[1]*PPM];
@@ -15,9 +15,11 @@ export function trace({pose,M},{front,edge,skip=[],nails:shown=[1,2,3,4,5],cut=0
   const O=[(w0[0]-o.ox)/U,(w0[1]-o.oy)/U],F=new Uint8Array(N);if(front)for(let k=0;k<N;k++)if(inHand[k])F[k]=+front({part:id[k],joint:jn[k],x:((k%W)-o.ox)/U-O[0],y:(Math.floor(k/W)-o.oy)/U-O[1],z:z[k]/PPM,J:hand.J,M});
   const s=step*PPM,Z=(k)=>z[k],crease=(k,q,d)=>{const e=7*d,a=k-e,b=q+e;return a>0&&b<N&&id[a]===id[k]&&id[b]===id[q]&&(Z(a)+Z(b))-(Z(k)+Z(q))>0.0009*PPM;};
   const tip=(j)=>j===3||j===4||(j>5&&j%5>=3);
+  // Two fingers that press together have a line between them from the first joint on, even where neither is in front.
+  const past=(j)=>j===3||j===4||(j>5&&j%5>=2)||j===2;
   const inkAt=(k,q,d)=>{if(inHand[k]!==inHand[q]){const out=inHand[k]?q:k;return id[out]<0;}if(!inHand[k])return false;if(Math.abs(Z(k)-Z(q))>s)return true;
     // A curled fingertip that lies on the palm still has an outline.
-    if(!id[k]!==!id[q]&&tip(id[k]?jn[k]:jn[q]))return true;return id[k]>0&&id[q]>0&&id[k]!==id[q]&&crease(k,q,d);};
+    if(!id[k]!==!id[q]&&tip(id[k]?jn[k]:jn[q]))return true;return id[k]>0&&id[q]>0&&id[k]!==id[q]&&(crease(k,q,d)||(past(jn[k])&&past(jn[q])));};
   // Cracks between pixels, as a graph on pixel corners.
   const build=(keep)=>{const G=new Map(),CW=W+1,link=(a,b)=>{(G.get(a)||G.set(a,[]).get(a)).push(b);(G.get(b)||G.set(b,[]).get(b)).push(a);};
     for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const k=y*W+x;if(keep(k,k+1,1))link(y*CW+x+1,(y+1)*CW+x+1);if(keep(k,k+W,W))link((y+1)*CW+x,(y+1)*CW+x+1);}return G;};
@@ -58,7 +60,7 @@ export function trace({pose,M},{front,edge,skip=[],nails:shown=[1,2,3,4,5],cut=0
   const nails=[[3,1],[8,2],[13,3],[18,4],[23,5]].flatMap(([d,p])=>{const big=p===1?1.25:1,ring=[[0.0042,-0.003],[0.0047,-0.010],[0.003,-0.0145],[0,-0.0158],[-0.003,-0.0145],[-0.0047,-0.010],[-0.0042,-0.003]].map(([x,q])=>[x*big,p===1?0.0088-Math.abs(x)*0.55:0.0074-Math.abs(x)*0.55,q*big-0.001]).map(v=>ap(hand.J[d],v)),n=[4,5].map(i=>hand.J[d][i]),up=M[2]*n[0]+M[6]*n[1]+M[10]*hand.J[d][6];
     if(up<0.35||!shown.includes(p))return [];const mid=ap(M,ap(hand.J[d],[0,0.006,-0.009])),k=Math.round(o.oy+mid[1]*PPM)*W+Math.round(o.ox+mid[0]*PPM);return id[k]===p&&Math.abs(Z(k)-mid[2]*PPM)<0.008*PPM?[{part:p,front:F[k],line:ring.map(at)}]:[];});
   const own=(k,q)=>Math.max(F[k],F[q]),cutLine=(k,q)=>edge&&inHand[k]&&inHand[q]&&F[k]!==F[q]&&edge({x:((k%W)-o.ox)/U-O[0],g:own(k,q),joints:[jn[k],jn[q]]});
-  const piece=(g,mask)=>({fill:mv(fills(mask)),lines:mv(strokes((k,q,d)=>own(k,q)===g&&(inkAt(k,q,d)||cutLine(k,q)))),nails:nails.filter(n=>n.front===g).map(n=>n.line)});
+  const piece=(g,mask)=>({fill:mv(fills(mask)),lines:mv(strokes((k,q,d)=>own(k,q)===g&&!(quiet&&quiet(jn[k],jn[q],g))&&(inkAt(k,q,d)||cutLine(k,q)))),nails:nails.filter(n=>n.front===g).map(n=>n.line)});
   const back=piece(0,inHand),A2=[-A[1],A[0]];
   // The two lines that run out over the wrist, turned to start there: the arm is drawn on into them.
   const outs=[];back.lines.forEach((l,i)=>{for(const e of [0,1]){const p=e?l.at(-1):l[0];if(Math.abs(p[0]*A[0]+p[1]*A[1])<1.3)outs.push([p[0]*A2[0]+p[1]*A2[1],i,e]);}});outs.sort((a,b)=>a[0]-b[0]);
