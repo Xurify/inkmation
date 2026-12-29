@@ -70,7 +70,7 @@ test('sitting down leaves the feet where they are and lands on the chair', () =>
   const [up, half, down] = [0, 0.5, 1].map(at);
   for (const him of [half, down]) for (const f of him.feet) assert.ok(Math.abs(f[1] - 150) < 0.01);
   assert.ok(Math.abs(half.feet[1][0] - down.feet[1][0]) < 2);
-  assert.ok(down.hip[1] > 126 && down.hip[1] < 133, String(down.hip)); assert.ok(down.hip[0] < up.hip[0] - 10);
+  assert.ok(down.hip[1] > 124 && down.hip[1] < 131, String(down.hip)); assert.ok(down.hip[0] < up.hip[0] - 10);
 });
 
 test('a hand out of reach stops at arm\'s length, and the answer says where', () => {
@@ -97,6 +97,18 @@ test('motionCheck names a jump and a thing that pops in, and lets clean movement
   const jump = motionCheck(scene((t) => (t < 1 ? 40 : 90))); assert.equal(jump[0].kind, 'jump'); assert.deepEqual(jump[0].what, ['box']); assert.ok(Math.abs(jump[0].t - 1) < 0.1);
   const pop = motionCheck(scene(() => 40, (p, t) => { if (t >= 2) p.part('new', () => p.line([50, 90], [150, 90])); })); assert.equal(pop[0].kind, 'pop'); assert.equal(pop[0].t, 2);
   assert.deepEqual(motionCheck(scene(() => 40, (p, t) => p.drawOn(kit.span(t, 1, 2), () => p.line([50, 90], [150, 90])))), []);
+});
+
+test('leap: leaves and lands where it was told, crouches before and after, and clears the higher end', () => {
+  for (const to of [[150, 90], [150, 150], [150, 170]]) {
+    const at = (t) => kit.leap(t, { from: [60, 150], to, start: 1 }), ys = Array.from({ length: 200 }, (_, i) => at(i / 40));
+    assert.deepEqual([at(0).x, at(0).y, at(0).crouch], [60, 150, 0]); const e = at(at(0).end + 0.1); assert.ok(Math.abs(e.x - 150) < 1e-9 && Math.abs(e.y - to[1]) < 1e-9 && Math.abs(e.crouch) < 1e-9);
+    assert.ok(Math.min(...ys.map((j) => j.y)) < Math.min(150, to[1]) - 10); assert.ok(ys.some((j) => !j.air && j.x === 60 && j.crouch > 0.8));
+  }
+});
+
+test('an arm changes its bend smoothly as the hand comes down', () => {
+  let last; for (let u = 0; u <= 1; u += 0.02) { const out = run((p) => p.person(100, 150, { h: 100, outfit: 'dress', right: [0.085 + 0.33 * Math.cos(u * 1.6), -0.63 + 0.33 * Math.sin(u * 1.6)] }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line).map((i) => i.line.pts).find((l) => Math.hypot(l[0][0] - 108.5, l[0][1] - 87) < 0.6); const m = out[out.length >> 1]; if (last) assert.ok(Math.hypot(m[0] - last[0], m[1] - last[1]) < 4, `at ${u}`); last = m; }
 });
 
 test('a blot hides the line under it', () => { const out = run((p) => p.blot(kit.oval(50, 50, 9, 9))); assert.ok(out[0].cut && out[1].tone === 'ink'); });

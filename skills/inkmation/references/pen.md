@@ -15,7 +15,7 @@ Page units: 320 x 180 by default (`meta.view` changes it; `meta.size` is the pix
 | `p.arrow(points, o)` | A curve with a head, in `mark` |
 | `p.ground(y, x0, x1)` | One soft ground line |
 
-Line options: `tone`, `w` (width, 1.5), `taper` (0 blunt to 1), `alpha`, `wobble` (1; use 0.3 to 0.6 for small careful things).
+Line options: `from` and `to` (0 to 1, for `p.curve`: only that stretch of it, so a pour can start, run and dry up), `tone`, `w` (width, 1.5), `taper` (0 blunt to 1), `alpha`, `wobble` (1; use 0.3 to 0.6 for small careful things).
 
 ## Shapes
 
@@ -31,7 +31,7 @@ Line options: `tone`, `w` (width, 1.5), `taper` (0 blunt to 1), `alpha`, `wobble
 
 Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for that wash), `hatch: true` or options, `paper: false` (see through) and `line: false`.
 
-Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, clockwise; for the front of a bowl or rim use 0 to 0.5), `kit.rect(x, y, w, h)`, `kit.cloud(cx, cy, rx, ry, bumps)` for tree crowns, bushes and clouds.
+`kit.trace(points)` gives closely spaced points along a curve. Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, clockwise; for the front of a bowl or rim use 0 to 0.5), `kit.rect(x, y, w, h)`, `kit.cloud(cx, cy, rx, ry, bumps)` for tree crowns, bushes and clouds.
 
 ## Placing
 
@@ -46,15 +46,16 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, cloc
 `p.person(x, ground, o)` draws somebody whose feet are at (x, ground). Everything scales from `h` (58).
 
 - `outfit`: `coat`, `dress`, `stick`. `hair`: `short`, `bun`, `long`, `none`, with `hairTone: 'grey'` for old people. `wash`: the clothes. A child is the same figure with a smaller `h` (0.6 of the adult's).
-- `face`: 1 right, -1 left, 0 at you. `mouth`: `smile`, `flat`, `sad`, `open`, `none`. `blink: true`.
+- **Make them big.** One or two people are 80 to 100 high on the page of 180. At 55 their faces are lost.
+- `face`: 1 right, -1 left, 0 at you. A `kit.keys` from 1 to -1 turns them round. `mouth`: `smile`, `flat`, `sad`, `open`, `none`. `blink: true`.
 - `left`, `right`: the hand on that side of the page, whichever way they face. Where it is, from the feet, in heights: `[0.4, -0.8]` is up and out. Elbows bend themselves, and a hand too far away stops at the arm's reach, 0.36 from the shoulder. Leave a hand out and it hangs, swings with the walk, or rests on the knee.
-- `sit`: 0 standing to 1 sitting. The feet stay where they are and the hips go back 0.15 of `h`. `p.chair(x, ground, { h, face })` with the same `x`, `h` and `face` is under them. For your own bench or bed, put its top 0.18 of `h` up, or say `seat`.
+- `sit`: 0 standing to 1 sitting. The feet stay where they are and the hips go back 0.21 of `h`. `p.chair(x, ground, { h, face })` with the same `x`, `h` and `face` is under them. For your own bench or bed, put its top 0.2 of `h` up, or say `seat`. `hips: [x, y]` sits them on a point instead: a lap, a saddle, the edge of a bed. A child on a lap is `p.person(0, 0, { h: 0.55 * h, hips: him.lap, sit: 1, ... })`.
 - `lean`: the body forward (+) or back (-). `nod`: the head down (+) or up (-). Small numbers: 0.1 is a mood, 0.3 is bending over something.
 - `feet: [[x, y], [x, y]]`: put the feet somewhere yourself, for a kick, a pedal or a step. `lift`: how far the body is off the ground.
 - `walk`: a `kit.stroll(...)` to go somewhere, or a phase to walk on the spot: see motion.md.
 - `name`: give each person their own.
 
-**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
+**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
 
 ## Animals
 
@@ -67,7 +68,7 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, cloc
 ## Limbs and hands
 
 - `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.joint(from, to, a, b, side)` finds an elbow or a knee: `side` 1 bends it clockwise from the straight line, -1 the other way.
-- `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `point`. Draw the handle first, then the hand over it. Only for close-ups: somebody drawn whole has arms that end in a line.
+- `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `point`. The middle of a grip is 0.5 of `size` from the wrist: put that on the handle, and draw the handle first. Only for close-ups: somebody drawn whole has arms that end in a line.
 
 ## Books
 

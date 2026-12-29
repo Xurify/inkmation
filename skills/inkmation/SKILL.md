@@ -125,7 +125,7 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 - [ ] Three line weights at most: about 1.8 for the subject, 1.2 for detail, 0.8 for hatching. `soft` for what is far.
 - [ ] Two or three hues, plus `mark` for the thing that matters.
 - [ ] Outlines that should hide things do. No line runs through a face or a body.
-- [ ] Nothing important within 12 units of the edge, and the subject fills most of the page.
+- [ ] Nothing important within 12 units of the edge, and the subject fills most of the page: people 80 to 100 high, not 50.
 - [ ] Words are spelled right, accents too, with clear space round them.
 - [ ] Faces read at the delivered size, and look where the person is going.
 - [ ] Movement has poses that hold. If everything sways, make most of it stop.

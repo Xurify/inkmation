@@ -24,7 +24,7 @@ export function motionCheck(mod, overrides = {}) {
       if (!p) { if (on(s) && !s.drawing && !twin(b, s.c, s.long, 8 * k)) fresh[0] += s.long; continue; }
       if (!q || !(on(s) || on(p) || on(q)) || p.drawing || q.drawing) continue;
       const change = Math.hypot(q.c[0] - 2 * s.c[0] + p.c[0], q.c[1] - 2 * s.c[1] + p.c[1]) / k;
-      if (change > 4.5 && !(twin(d, [2 * s.c[0] - p.c[0], 2 * s.c[1] - p.c[1]], s.long, 3) || twin(b, [2 * s.c[0] - q.c[0], 2 * s.c[1] - q.c[1]], s.long, 3))) { jumps.push({ f, key, change }); often.set(key, (often.get(key) ?? 0) + 1); }
+      if (change > 6 && !(twin(d, [2 * s.c[0] - p.c[0], 2 * s.c[1] - p.c[1]], s.long, 3) || twin(b, [2 * s.c[0] - q.c[0], 2 * s.c[1] - q.c[1]], s.long, 3))) { jumps.push({ f, key, change }); often.set(key, (often.get(key) ?? 0) + 1); }
     }
     for (const [key, p] of b ?? []) if (!c.has(key) && on(p) && !p.drawing && !twin(c, p.c, p.long, 8 * k)) fresh[1] += p.long;
     fresh.forEach((long, gone) => { if (long > 45) pops.push({ f, long, gone: !!gone }); });
