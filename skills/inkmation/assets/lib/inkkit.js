@@ -537,31 +537,59 @@ export class Pen {
     if (open) this.curve(side, { taper: 0.2, ...o });
   }
   /**
-   * A hand seen close up, `size` across, with its wrist at (x, y). Unturned it points right, back of the hand to us.
-   *   hold: 'grip' closed round a handle | 'flat' open, palm up | 'down' open, palm down | 'point'
-   *         'pinch' thumb and fingers, `open` 0 to 1: scissors, a cork, a thread. The palm keeps its shape, only the fingers move
+   * A hand seen close up, `size` across, with its wrist at (x, y). Unturned it points right.
+   *   hold: 'grip'   closed round a bar or a handle that runs up and down: four fingers and a thumb across it
+   *         'clasp'  round something wide, a jar, a lock, a phone: fingers behind it, thumb on the front
+   *         'pinch'  thumb and first finger, `open` 0 to 1: a key, scissors, a cork, a thread
+   *         'down'   lying flat, seen from above: pressing, stroking, holding paper still. `open` spreads the fingers
+   *         'flat'   open, palm up, something lying on it          'point'
+   *   around: () => { ... } draws the thing that is held, between the back of the hand and the fingers. For grip, clasp and pinch
    * The wrist is left open, so it grows out of a `p.limb`. Gives back `{ finger, thumb }`, the tips of a pinch, on the page.
    * For somebody drawn whole, leave hands out: their arms end in a line.
    */
-  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', open = 0, wash, name = 'hand' } = {}) {
-    const o = { w: 1.35, wobble: 0.5, wash, washing: { loose: 0.25, shift: [0.4, 0.4], strength: 0.8 } }, fine = { w: 0.95, wobble: 0.5 }, tips = {};
-    const outline = (points) => { this.shape(points, { ...o, line: false }); this.curve(points, { w: o.w, wobble: 0.5, taper: 0.1 }); };
+  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', open = 0, around, wash, name = 'hand' } = {}) {
+    const o = { w: 1.3, wobble: 0.4, wash, washing: { loose: 0.2, shift: [0.3, 0.3], strength: 0.8 } }, line = { w: 1.3, wobble: 0.4, taper: 0.15 }, fine = { w: 0.85, wobble: 0.4 }, tips = {}, outer = this.m, wide = clamp(open);
+    // Flesh with no line of its own, then only the edges that show.
+    const flesh = (points, ...edges) => { this.shape(points, { ...o, line: false }); for (const e of edges) this.curve(e, line); };
+    // A finger bent towards us: a rounded piece from its knuckle to its tip.
+    const bent = ([x0, y0], [x1, y1], r0, r1) => { const a = Math.atan2(y1 - y0, x1 - x0), end = (cx, cy, r, from) => [-1, -0.5, 0, 0.5, 1].map((k) => [cx + Math.cos(from + k * Math.PI / 2) * r, cy + Math.sin(from + k * Math.PI / 2) * r]); this.shape([...end(x1, y1, r1, a), ...end(x0, y0, r0, a + Math.PI)], o); };
+    const nail = ([a, b], turn = 0) => this.at(a, b, { rot: turn }, () => this.curve([[0.7, -1.1], [-1, -0.9], [-1.1, 0.6], [0.6, 0.9]], fine));
+    const thing = () => { if (!around) return; const m = this.m; this.m = outer; try { this.part('held', around); } finally { this.m = m; } };
     this.part(name, () => this.at(x, y, { rot, scale: size / 22, flip }, () => {
       if (hold === 'grip') {
-        outline([[-1, -5], [7, -7.5], [15, -7], [18, -2], [17.5, 5], [13, 8.5], [6, 7.5], [-1, 5]]);
-        for (const k of [-3, 0.7, 4.2]) this.curve([[17.3, k], [13.5, k + 0.5], [11, k + 1.2]], fine);
-        this.curve([[4, -3], [9, -5], [13.5, -4.2], [14, -1.8], [10, -0.8]], fine);
+        flesh([[-1, -5], [5, -6.6], [12, -6.5], [16, -4], [16, 5], [12, 7.6], [5, 7], [-1, 5]], [[-1, -5], [2, -5.6], [5, -6.4]], [[-1, 5], [4, 6.6], [10, 7.4]]);
+        thing();
+        for (const [a, b, c, r] of [[9.6, 6, 16, 1.65], [8.4, 2.9, 17.4, 1.85], [8, -0.7, 17.9, 1.95], [8.6, -4.3, 17.2, 1.9]]) bent([c, b], [a, b + 0.3], r, r * 0.94);
+        this.limb([[2.6, -2.6], [7.6, -5.9], [13.6, -7.4]], [6, 4.8, 3.9], o); nail([13.4, -7.6], -0.2);
+      } else if (hold === 'clasp') {
+        [[-5.2, 19.5], [-1.9, 21.6], [1.5, 21.4], [4.7, 19]].forEach(([b, c]) => this.limb([[7, b * 0.9], [14, b], [c, b]], [3.8, 3.6, 3], o));
+        flesh([[-1, -5], [4, -6.4], [10, -7], [12, 0], [10, 6.6], [4, 6.4], [-1, 5]], [[-1, -5], [4, -6.4], [10, -7]], [[-1, 5], [4, 6.4], [10, 6.6]]);
+        thing();
+        flesh([[-1, -4.2], [4, -4.6], [7, -3], [7.4, 1], [5.6, 4.4], [-1, 4.2]]);
+        this.limb([[3, 0.4], [9, -0.6], [16.4, -3.4]], [7.4, 6, 4.2], o); nail([16.2, -3.4], -0.35);
       } else if (hold === 'pinch') {
-        const wide = clamp(open), finger = [22.5, -0.8 - 8 * wide], thumb = [20.5, 1.6 + 7 * wide], digit = (from, bow, to, widths) => this.limb([from, [(from[0] + to[0]) / 2 + 1, (from[1] + to[1]) / 2 + bow], to], widths, o);
-        digit([7, -1.5], -1.5, [finger[0] - 1.5, finger[1] + 2.6], [5, 4.6, 3.6]);
-        outline([[-1, -5], [5, -6.2], [10, -5.5], [12, -1], [11, 4], [6, 6.6], [-1, 5]]);
-        digit([5, 3.4], 2.6, thumb, [6, 5, 4]); digit([7, -3.4], -2.6, finger, [6, 5, 3.8]);
+        const finger = [22.4, -0.9 - 8 * wide], thumb = [20.6, 1.3 + 7 * wide];
+        this.limb([[6, -0.6], [12, -1.4 - 4.6 * wide], [17.4, -0.6 - 6 * wide], [20.4, 1.4 - 7 * wide]], [5, 4.6, 4.2, 3.4], o);
+        thing();
+        flesh([[-1, -5], [4, -6], [9, -5.6], [9.6, 0], [8.6, 5.6], [4, 5.8], [-1, 5]]);
+        this.limb([[4, 2.6], [9.6, 4.7 + 3.4 * wide], [15.6, 4.3 + 5.8 * wide], thumb], [6.6, 5.4, 4.7, 3.6], o); nail([thumb[0] - 1, thumb[1] + 0.5], -0.6 + 0.4 * wide);
+        this.limb([[4, -2.8], [11, -5 - 3.8 * wide], [17.6, -4.3 - 6.4 * wide], finger], [6.4, 5, 4.4, 3.4], o);
+        this.curve([[-1, -5], [1, -5.3], [2.8, -5.8]], line); this.curve([[-1, 5], [1, 5.2], [3, 5.6]], line);
         tips.finger = this.where(finger); tips.thumb = this.where(thumb);
+      } else if (hold === 'down') {
+        const fan = 1 + 0.9 * wide;
+        [[[8, -5], [13, -6.2 * fan ** 0.6], [17.6, -7 * fan ** 0.8], 3.4], [[9, -2.4], [16, -3.1 * fan ** 0.6], [21.6, -3.5 * fan ** 0.7], 3.7], [[9, 0.6], [16.5, 0.4], [23.4, 0.3], 3.9], [[9, 3.7], [16, 3.9 * fan ** 0.4], [21.8, 4 * fan ** 0.6], 3.8]].forEach(([a, b, c, w]) => this.limb([a, b, c], [w * 1.08, w, w * 0.84], o));
+        this.limb([[3, 3.4], [8.4, 7.6], [13.8, 8.6 + 1.6 * wide]], [6, 4.7, 3.8], o); nail([13.6, 8.6 + 1.6 * wide], 0.15);
+        flesh([[-1, -5], [4, -6.3], [9.6, -6.6], [11.2, 0], [9.6, 5.2], [5.4, 5.6], [-1, 5]], [[-1, -5], [4, -6.3], [9.4, -6.8]], [[-1, 5], [1, 5.1], [2.6, 5.6]]);
+      } else if (hold === 'point') {
+        flesh([[-1, -5], [5, -6.6], [12, -6.4], [15, -3], [15, 5], [11, 7.4], [5, 6.8], [-1, 5]], [[-1, -5], [2, -5.7], [5, -6.3]], [[-1, 5], [4, 6.5], [10, 7.2]]);
+        this.limb([[5, -4], [14, -4.8], [25, -4.4]], [5, 4.4, 3.4], o);
+        for (const [a, b, c, r] of [[9, 5.8, 14.6, 1.65], [8, 2.7, 15.8, 1.85], [8, -0.8, 16, 1.9]]) bent([c, b], [a, b + 0.3], r, r * 0.94);
+        this.limb([[2.6, -0.4], [7.4, -1.8], [13.2, -1.6]], [5.6, 4.6, 3.8], o); nail([13, -1.6], 0);
       } else {
-        const long = hold === 'point', way = hold === 'down' ? -1 : 1;
-        outline((long ? [[-1, -5], [7, -6.5], [13, -5.5], [23, -5], [24.5, -3], [23, -1.4], [14, -1], [14.5, 4], [9, 7], [-1, 5]] : [[-1, -4], [6, -4.5], [9, -8.5], [12, -8], [11, -3], [20, -2.5], [25, -1.2], [25, 1.4], [18, 3.5], [8, 5.5], [-1, 4.5]]).map(([a, b]) => [a, b * way]));
-        if (long) for (const k of [1, 4]) this.curve([[14, k - 0.5], [11, k], [9.5, k + 0.5]], fine);
-        else for (const k of [-0.2, 1.4]) this.line([24, k * way], [16, (k + 0.8) * way], fine);
+        this.limb([[7, 1.2], [16, 0.9], [25, -0.6]], [5.6, 4.4, 2.8], o); this.line([23, 0.6], [16, 1.6], fine);
+        flesh([[-1, -5], [4, -4.6], [9, -2.2], [10, 1], [8.6, 4.4], [4, 5.4], [-1, 5]], [[-1, -5], [3, -4.8]], [[-1, 5], [4, 5.2], [9, 3.7]]);
+        this.limb([[3, -1.4], [8, -3.8], [13.6, -4.6]], [6.2, 4.8, 3.6], o); nail([13.3, -4.7], -0.1);
       }
     }));
     return tips;

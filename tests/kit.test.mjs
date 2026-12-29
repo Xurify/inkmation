@@ -271,3 +271,11 @@ test('an arm can go in front of the face', () => {
   const order = (over, face) => { const seen = [], s = recorder(), p = new kit.Pen(s), fill = s.fill.bind(s); s.fill = (...q) => { seen.push(p.scope); return fill(...q); }; p.begin(0); p.person(100, 150, { h: 80, face, over, right: [0.1, -0.7] }); return seen; };
   for (const face of [1, 0, -1]) { const o = order('right', face); assert.ok(o.at(-1).endsWith('arm1')); assert.equal(o.filter((k) => k.endsWith('arm1')).length, order(undefined, face).filter((k) => k.endsWith('arm1')).length); assert.ok(!order(undefined, face).at(-1).endsWith('arm1')); }
 });
+
+test('what a hand holds lies between its back and its fingers, and stays where it was drawn', () => {
+  for (const hold of ['grip', 'clasp', 'pinch']) for (const flip of [false, true]) {
+    const out = run((p) => p.hand(100, 60, { hold, flip, size: 40, rot: 0.3, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 }), at = out.findIndex((i) => i.tone === 'red');
+    assert.ok(at > 0 && out.slice(0, at).some((i) => i.line) && out.slice(at + 1).filter((i) => i.line).length >= 2, hold);
+    assert.ok(Math.hypot(out[at].line.pts[0][0] - 10, out[at].line.pts[0][1] - 10) < 1.5);
+  }
+});
