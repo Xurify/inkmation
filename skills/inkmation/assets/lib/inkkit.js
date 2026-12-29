@@ -241,11 +241,14 @@ export class Pen {
     const seed = this.#seed();
     this.#nib(this.#hand(trace(this.#page(points), { step: this.step, smooth: o.smooth !== false }), seed, o), seed, o);
   }
-  dot(x, y, r = 1.2, tone = 'ink') { const s = this.#seed(); this.blot(oval(x, y, r * (1 + 0.1 * lattice(s, 1)), r * (1 + 0.1 * lattice(s, 2)), { n: 10 }), { tone, wobble: 0.3 }); }
-  /** A solid shape of ink. */
-  blot(points, { tone = 'ink', smooth = true, wobble = 1, alpha = 1 } = {}) {
+  dot(x, y, r = 1.2, tone = 'ink') { const s = this.#seed(); this.blot(oval(x, y, r * (1 + 0.1 * lattice(s, 1)), r * (1 + 0.1 * lattice(s, 2)), { n: 10 }), { tone, wobble: 0.3, paper: false }); }
+  /** A solid shape of ink. It cuts paper first, so a line under it does not show through. */
+  blot(points, { tone = 'ink', smooth = true, wobble = 1, alpha = 1, paper = alpha === 1 } = {}) {
     const seed = this.#seed(), u = this.#turn(6);
-    if (u) this.surface.fill([this.#hand(trace(this.#page(points), { closed: true, smooth, step: this.step }), seed, { wobble })], tone, { alpha: alpha * u });
+    if (!u) return;
+    const pts = this.#hand(trace(this.#page(points), { closed: true, smooth, step: this.step }), seed, { wobble });
+    if (paper && u === 1) this.surface.cut(pts);
+    this.surface.fill([pts], tone, { alpha: alpha * u });
   }
 
   // ---- shapes
@@ -415,7 +418,9 @@ export class Pen {
       const arm = (i, hand) => this.part(`arm${i}`, () => {
         const s = i ? 1 : -1, from = [s * (stick ? 0 : 0.085), sh + 0.035];
         const to = hand ?? [s * (stick ? 0.17 : walk == null ? 0.17 : 0.07) + swing * s, -0.36 + bob];
-        const elbow = joint(from, to, 0.175, 0.175, hand ? (to[0] > from[0] ? 1 : -1) * (to[1] < from[1] ? 1 : -1) : -s);
+        const dx = to[0] - from[0], dy = to[1] - from[1], hangs = dy > 1.2 * Math.abs(dx);
+        // An elbow drops below a hand held out or up, and points away from the body when the hand hangs.
+        const elbow = joint(from, to, 0.175, 0.175, hand ? (dx > 0 ? 1 : -1) * (hangs ? -1 : 1) : -s);
         this.curve(stick ? [from, to] : [from, elbow, to], { ...line, taper: 0.4 });
       });
       leg(0); leg(1);

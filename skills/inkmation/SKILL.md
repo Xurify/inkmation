@@ -97,7 +97,8 @@ Tell the user what you made, where it is and how to render it again.
 
 These come from real misreadings in blind reviews of teaching pictures. For an explanation, all of them apply.
 
-- **Silhouette test.** Cover the words. Could it be two things? Add the detail only it has: a cup has a handle, a book is open with lines of text, an office has rows of windows, a clinic a cross.
+- **Silhouette test.** Cover the words. Could it be two things? Add the detail only it has: a cup has a handle, a book has a spine, a title label and page edges, an office has rows of windows, a clinic a cross.
+- **Things face whoever is using them.** An open book, a phone or a letter is turned to its reader, not to us. Something being handed over is closed, or turned to the person getting it.
 - **One gesture, one meaning.** Pointing means "look at that". A stride means going. Joined hands mean "with". A bubble means they say it.
 - **Arrows are movement or handing over.** Never time. Time is a word or a calendar.
 - **Label the phrase, not the letter.** `z práce`, not `z`. A label never repeats the caption.

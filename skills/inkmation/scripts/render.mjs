@@ -50,8 +50,7 @@ const sizeOf = (meta) => {
 const load = (file, fresh) => { if (!fs.existsSync(file)) fail(`No such scene: ${file}`); return import(pathToFileURL(path.resolve(file)).href + (fresh ? `?v=${Date.now()}` : '')); };
 const open = (mod, size = sizeOf(mod.meta)) => { const canvas = make(...size); return { canvas, stage: createStage(mod, { canvas, make, clear: o.clear, overrides }) }; };
 const base = o.out ?? path.join('out', path.basename(files[0], path.extname(files[0])));
-fs.mkdirSync(path.dirname(base), { recursive: true });
-const save = (name, data) => { fs.writeFileSync(name, data); console.log(`${name}  ${Math.round(data.length / 1024)} KB`); };
+const save = (name, data) => { fs.mkdirSync(path.dirname(name), { recursive: true }); fs.writeFileSync(name, data); console.log(`${name}  ${Math.round(data.length / 1024)} KB`); };
 
 // ---- several scenes, or several poses, on one image
 function sheet(cells, numbered) {
@@ -112,12 +111,16 @@ if (o.loopcheck) {
   for (let f = 1; f < stage.frames; f++) { const now = grab(f); steps.push(diff(prev, now)); prev = now; }
   const wrap = diff(prev, first), big = [...steps].sort((a, b) => a - b)[Math.floor(steps.length * 0.95)] ?? 0;
   console.log(`last to first ${wrap.toFixed(2)}, a big ordinary step ${big.toFixed(2)}: ${wrap <= big * 1.35 ? 'the loop closes' : 'THE LOOP JUMPS'}`);
+  // A thing that pops in halfway does not break the loop, but it is worth a look.
+  const most = Math.max(...steps), when = steps.indexOf(most) + 1;
+  if (most > big * 1.5) console.log(`something changes suddenly at ${(when / stage.meta.fps).toFixed(2)} s: look at that frame`);
   if (wrap > big * 1.35) process.exitCode = 2;
 }
 
 // ---- clips
 const clips = ['mp4', 'webp', 'gif'].filter((k) => o[k]);
 if (clips.length) {
+  fs.mkdirSync(path.dirname(base), { recursive: true });
   const { canvas, stage } = open(mod), { width: W, height: H } = canvas, shots = [], began = performance.now();
   for (let f = 0; f < stage.frames; f++) { stage.shoot(f); shots.push(Buffer.from(canvas.getContext('2d').getImageData(0, 0, W, H).data)); }
   console.log(`${stage.frames} drawings in ${((performance.now() - began) / 1000).toFixed(1)} s`);

@@ -52,6 +52,14 @@ test('a planted foot stays where it is while the body walks over it', () => {
   assert.ok(Math.max(...xs) - Math.min(...xs) < 0.6, xs.join(' '));
 });
 
+test('an elbow hangs below a hand held out, and points outward when the hand hangs', () => {
+  const arm = (right) => run((p) => p.person(100, 150, { h: 100, outfit: 'dress', right }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line).map((i) => i.line.pts).find((l) => Math.hypot(l.at(-1)[0] - 100 - right[0] * 100, l.at(-1)[1] - 150 - right[1] * 100) < 0.6 && Math.hypot(l[0][0] - 108.5, l[0][1] - 87) < 0.6);
+  for (const hand of [[0.33, -0.6], [0.33, -0.52], [0.3, -0.75]]) { const l = arm(hand), mid = l[l.length >> 1]; assert.ok(mid[1] > (l[0][1] + l.at(-1)[1]) / 2 + 2, `${hand}: elbow at ${mid}`); }
+  const l = arm([0.16, -0.36]), mid = l[l.length >> 1]; assert.ok(mid[0] > (l[0][0] + l.at(-1)[0]) / 2 + 2, 'hanging');
+});
+
+test('a blot hides the line under it', () => { const out = run((p) => p.blot(kit.oval(50, 50, 9, 9))); assert.ok(out[0].cut && out[1].tone === 'ink'); });
+
 test('no cap punches a hole: every shape in a stroke winds the same way', () => {
   const area = (s) => s.reduce((a, q, i) => { const r = s[(i + 1) % s.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0);
   for (const to of [[90, 10], [10, 90], [-70, 30], [15, -60]]) { const signs = run((p) => p.line([10, 10], to))[0].shapes.map((s) => Math.sign(area(s))); assert.equal(new Set(signs).size, 1); }
