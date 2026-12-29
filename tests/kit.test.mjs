@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as kit from '../skills/inkmation/assets/lib/inkkit.js';
+import { glyph } from '../skills/inkmation/assets/lib/inkfont.js';
+import { createStage } from '../skills/inkmation/assets/lib/inkstage.js';
+
+const recorder = () => ({ out: [], fill(shapes, tone, o = {}) { this.out.push({ shapes, tone, line: o.line }); }, cut(pts) { this.out.push({ cut: pts }); } });
+const run = (fn, frame = 0, opts) => { const s = recorder(), p = new kit.Pen(s, opts); p.begin(frame); fn(p); return s.out; };
+const scene = (p) => { p.box(20, 20, 60, 40, { wash: 'ochre', hatch: true }); p.write('Ahoj!', 20, 90); p.person(150, 150, { walk: 0.3, face: 1 }); };
+const length = (out) => out.reduce((a, i) => a + (i.line?.length ?? 0), 0);
+
+test('the same frame is the same drawing, and the next tracing is not', () => {
+  assert.deepEqual(run(scene, 0), run(scene, 0));
+  assert.deepEqual(run(scene, 0), run(scene, 1), 'a tracing is held for two frames');
+  assert.notDeepEqual(run(scene, 0), run(scene, 2));
+});
+
+test('the boil only moves a line a little', () => {
+  const mid = (f) => run((p) => p.line([20, 50], [120, 50]), f)[0].line.pts[40];
+  const [a, b] = [mid(0), mid(2)];
+  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.2);
+});
+
+test('a stroke that appears in one part leaves the other parts alone', () => {
+  const pic = (extra) => run((p) => { p.part('a', () => { p.line([0, 0], [50, 0]); if (extra) p.line([0, 9], [50, 9]); }); p.part('b', () => p.line([0, 60], [90, 60])); });
+  assert.deepEqual(pic(false).at(-1), pic(true).at(-1));
+});
+
+test('two parts with one name are not clones', () => {
+  const [a, b] = run((p) => { for (let i = 0; i < 2; i++) p.part('x', () => p.line([0, 0], [80, 0])); });
+  assert.notDeepEqual(a.line.pts, b.line.pts);
+});
+
+test('drawOn starts empty, only ever adds ink, and ends on the plain drawing', () => {
+  const at = (u) => run((p) => p.drawOn(u, scene));
+  assert.equal(at(0).length, 0);
+  let last = 0;
+  for (let u = 0.1; u < 1; u += 0.1) { const now = length(at(u)); assert.ok(now >= last, `ink went away at ${u}`); last = now; }
+  assert.deepEqual(at(1), run(scene));
+  assert.ok(Math.abs(length(at(0.99999)) - length(run(scene))) < 1);
+});
+
+test('the pen keeps its width when a drawing is scaled', () => {
+  const w = (scale) => run((p) => p.at(50, 50, { scale }, () => p.line([0, 0], [100 / scale, 0], { w: 2 })))[0].line.w;
+  assert.equal(w(0.25), w(3));
+});
+
+test('a planted foot stays where it is while the body walks over it', () => {
+  // The lowest point of the drawing is the planted sole. Follow it through the first half of a step.
+  const h = 60, sole = (phase) => { const x = 100 + phase * kit.stride(h); const pts = run((p) => p.person(x, 150, { h, face: 1, walk: phase }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line?.w === 2).map((i) => i.line.pts[0]); return pts[0][0]; };
+  const xs = [0.05, 0.15, 0.25, 0.35, 0.45].map(sole);
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 0.6, xs.join(' '));
+});
+
+test('no cap punches a hole: every shape in a stroke winds the same way', () => {
+  const area = (s) => s.reduce((a, q, i) => { const r = s[(i + 1) % s.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0);
+  for (const to of [[90, 10], [10, 90], [-70, 30], [15, -60]]) { const signs = run((p) => p.line([10, 10], to))[0].shapes.map((s) => Math.sign(area(s))); assert.equal(new Set(signs).size, 1); }
+});
+
+test('the letters cover the languages the skill promises, and say so when they do not', () => {
+  for (const ch of 'áäčďéíĺľňóôŕšťúýžÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽěřůĚŘŮõöüÕÖÜàèéêñ') assert.ok(glyph(ch).strokes.length > 0, ch);
+  assert.throws(() => glyph('ж'), /no letter for "ж"/);
+  const plain = glyph('l').strokes.length; assert.equal(glyph('ľ').strokes.length, plain + 1);
+  assert.equal(glyph('í').strokes.length, 2, 'the accent replaces the dot');
+});
+
+test('a clip that ends holds its last pose and goes on boiling; a loop starts again', () => {
+  const play = (loop) => {
+    const seen = [], mod = { meta: { seconds: 1, loop }, draw: (p, t, { frame }) => { seen.push(frame); p.line([0, 0], [50, 0]); } };
+    const stage = createStage(mod, { svg: {} }); stage.shoot(0); const drew = Array.from({ length: 36 }, () => stage.step(1 / 12));
+    return { seen, after: drew.slice(14, 36).filter(Boolean).length };
+  };
+  const end = play(false); assert.equal(end.seen.at(-1), 11); assert.ok(end.after >= 10 && end.after <= 12, String(end.after));
+  assert.ok(play(true).seen.slice(12).includes(0));
+});
+
+test('svg: themeable, titled safely, and still for reduced motion', () => {
+  const stage = createStage({ meta: {}, draw: scene }, { svg: { seconds: 2, id: 'x' } }); stage.shoot(0);
+  const svg = stage.surface.toString('A "house" <b>');
+  assert.match(svg, /var\(--ink-ink,#1b1d22\)/); assert.match(svg, /prefers-reduced-motion/); assert.doesNotMatch(svg, /<b>|NaN|undefined/);
+});
+
+test('mistakes in a scene are named', () => {
+  assert.throws(() => createStage({ meta: { paper: 'papyrus' }, draw() {} }, { svg: {} }), /No paper called "papyrus"/);
+  assert.throws(() => createStage({ meta: {}, draw: (p) => p.line([0, 0], [9, 9], { tone: 'teal' }) }, { svg: {} }).shoot(0), /No ink called "teal"/);
+});

@@ -1,0 +1,9 @@
+{
+  "name": "inkmation-render",
+  "private": true,
+  "type": "module",
+  "description": "Headless renderer for the inkmation skill: stills, sheets, SVG, MP4, WebP and GIF with no browser.",
+  "scripts": { "render": "node scripts/render.mjs" },
+  "dependencies": { "@napi-rs/canvas": "1.2.1" },
+  "engines": { "node": ">=22" }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inkmation viewer</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; grid-template-rows: 1fr auto; background: #e4dfd3; color: #1b1d22; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { place-self: center; width: min(100vw, calc((100dvh - 68px) * 16 / 9)); aspect-ratio: 16 / 9; display: block; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px; }
+  select, button { min-height: 44px; padding: 0 14px; border: 1px solid #1b1d22; border-radius: 6px; background: #fbfaf6; color: inherit; font: inherit; }
+  :focus-visible { outline: 3px solid #0d6764; outline-offset: 2px; }
+  p { margin: auto; padding: 24px; max-width: 60ch; }
+</style>
+<canvas></canvas>
+<nav>
+  <select aria-label="Scene"></select>
+  <select aria-label="Paper"><option value="">Scene's paper</option></select>
+  <button id="play">Pause</button><button id="again">From the start</button>
+</nav>
+<script type="module">
+  // ?scene=../scenes/title.js opens any scene. Serve the inkmation folder over http; a file:// page cannot load modules.
+  import { mountInk } from './stage.js';
+  import { PAPERS } from '../lib/inkkit.js';
+  const [scenes, papers] = document.querySelectorAll('select'), play = document.querySelector('#play'), q = new URLSearchParams(location.search);
+  const known = ['title', 'cat-window', 'lighthouse', 'from-work', 'starter'].map((n) => `../scenes/${n}.js`), first = q.get('scene') ?? known[0];
+  for (const s of new Set([first, ...known])) scenes.add(new Option(s.split('/').pop().replace('.js', ''), s));
+  for (const n of Object.keys(PAPERS)) papers.add(new Option(n, n));
+  let ink;
+  const show = async () => {
+    ink?.dispose(); const old = document.querySelector('canvas'), canvas = document.createElement('canvas'); old.replaceWith(canvas);
+    try { ink = await mountInk({ scene: scenes.value, canvas, overrides: papers.value ? { paper: papers.value } : {} }); play.textContent = 'Pause'; }
+    catch (e) { canvas.insertAdjacentHTML('afterend', '<p role="alert"></p>'); document.querySelector('p').textContent = `Could not draw this scene. ${e.message}`; }
+  };
+  scenes.onchange = papers.onchange = () => { document.querySelector('p')?.remove(); show(); };
+  play.onclick = () => { const on = play.textContent === 'Pause'; on ? ink.pause() : ink.play(); play.textContent = on ? 'Play' : 'Pause'; };
+  document.querySelector('#again').onclick = () => ink.restart();
+  await show();
+</script>
+</html>
