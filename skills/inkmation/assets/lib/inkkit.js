@@ -570,12 +570,13 @@ export class Pen {
       if (its.finger) { tips.finger = this.where(its.finger); tips.thumb = this.where(its.thumb); }
       if (its.palm) tips.palm = this.where(its.palm);
       lay(its);
-      its.lines.forEach((l, i) => { const n = its.wrist.indexOf(i); this.curve(way && n >= 0 ? [...sides[n], ...l] : l, n >= 0 ? { ...line, taper: 0.02 } : line); });
+      const from = (n) => [...(way ? sides[n] : []), ...its.lines[its.wrist[n]]];
+      its.lines.forEach((l, i) => { const n = its.wrist.indexOf(i); if (n < 0 || !its.on[n]) this.curve(n >= 0 ? from(n) : l, n >= 0 ? { ...line, taper: 0.02 } : line); });
       if (around) { const m = this.m; this.m = outer; try { this.part('held', () => around(tips)); } finally { this.m = m; } }
       its.front.forEach((piece, i) => {
         // The end of each finger in a clasp slides to the far edge of what is held. Out of reach, they stay behind it.
         const slide = i && width ? NEAR_EDGE + width / k - its.rim[i - 1] : 0; if (slide > 10 + 2 * i) return;
-        this.at(slide, 0, {}, () => { lay(piece); piece.lines.forEach((l) => this.curve(l, i ? line : { ...line, taper: 0.03 })); });
+        this.at(slide, 0, {}, () => { lay(piece); piece.lines.forEach((l, j) => { const n = its.on.findIndex((o) => o && o[0] === i && o[1] === j); this.curve(n < 0 ? l : [...from(n).slice(0, -1), ...l.slice(1)], i ? line : { ...line, taper: 0.03 }); }); });
       });
       // A cuff is one curved line round the arm, so far up it from the wrist.
       if (way && cuff) { const n = Math.min(sleeve.a.length - 1, Math.max(1, Math.round(cuff * (sleeve.a.length - 1)))), [p0, p1] = [sleeve.a[n], sleeve.b[n]], q = [sleeve.a[n - 1], sleeve.b[n - 1]], m = [(p0[0] + p1[0]) / 2 + ((q[0][0] + q[1][0]) / 2 - (p0[0] + p1[0]) / 2) * 0.1 + 1, (p0[1] + p1[1]) / 2]; this.curve([p0, m, p1], { ...line, w: line.w * 0.88 }); }

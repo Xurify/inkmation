@@ -13,11 +13,14 @@ export function trace({pose,M},{front,edge,quiet,skip=[],nails:shown=[1,2,3,4,5]
   const off=(x,y)=>(x-w0[0])*A[0]+(y-w0[1])*A[1];
   const inHand=new Uint8Array(N);for(let k=0;k<N;k++)inHand[k]=id[k]>=0&&off(k%W,Math.floor(k/W))>=0?1:0;
   const O=[(w0[0]-o.ox)/U,(w0[1]-o.oy)/U],F=new Uint8Array(N);if(front)for(let k=0;k<N;k++)if(inHand[k])F[k]=+front({part:id[k],joint:jn[k],x:((k%W)-o.ox)/U-O[0],y:(Math.floor(k/W)-o.oy)/U-O[1],z:z[k]/PPM,J:hand.J,M});
+  // Leaving a finger out can open a hole in the hand that is not there: fill it, and draw no edge round it.
+  const hole=new Uint8Array(N);if(skip.length){const all=render(hand,M,{...o,only:undefined}).id,out=new Uint8Array(N),todo=[0];out[0]=1;while(todo.length){const k=todo.pop(),x=k%W;for(const q of [x&&k-1,x<W-1&&k+1,k-W,k+W])if(q>0&&q<N&&!out[q]&&id[q]<0){out[q]=1;todo.push(q);}}
+    for(let k=0;k<N;k++)if(id[k]<0&&!out[k]&&all[k]>=0)hole[k]=inHand[k]=1;}
   const s=step*PPM,Z=(k)=>z[k],crease=(k,q,d)=>{const e=7*d,a=k-e,b=q+e;return a>0&&b<N&&id[a]===id[k]&&id[b]===id[q]&&(Z(a)+Z(b))-(Z(k)+Z(q))>0.0009*PPM;};
   const tip=(j)=>j===3||j===4||(j>5&&j%5>=3);
   // Two fingers that press together have a line between them from the first joint on, even where neither is in front.
   const past=(j)=>j===3||j===4||(j>5&&j%5>=2)||j===2;
-  const inkAt=(k,q,d)=>{if(inHand[k]!==inHand[q]){const out=inHand[k]?q:k;return id[out]<0;}if(!inHand[k])return false;if(Math.abs(Z(k)-Z(q))>s)return true;
+  const inkAt=(k,q,d)=>{if(hole[k]||hole[q])return hole[k]!==hole[q]&&id[hole[k]?q:k]===1;if(inHand[k]!==inHand[q]){const out=inHand[k]?q:k;return id[out]<0;}if(!inHand[k])return false;if(Math.abs(Z(k)-Z(q))>s)return true;
     // A curled fingertip that lies on the palm still has an outline.
     if(!id[k]!==!id[q]&&tip(id[k]?jn[k]:jn[q]))return true;return id[k]>0&&id[q]>0&&id[k]!==id[q]&&(crease(k,q,d)||(past(jn[k])&&past(jn[q])));};
   // Cracks between pixels, as a graph on pixel corners.
@@ -66,5 +69,8 @@ export function trace({pose,M},{front,edge,quiet,skip=[],nails:shown=[1,2,3,4,5]
   const outs=[];back.lines.forEach((l,i)=>{for(const e of [0,1]){const p=e?l.at(-1):l[0];if(Math.abs(p[0]*A[0]+p[1]*A[1])<1.3)outs.push([p[0]*A2[0]+p[1]*A2[1],i,e]);}});outs.sort((a,b)=>a[0]-b[0]);
   if(outs.length<2)throw new Error('no wrist');const ends=[outs[0],outs.at(-1)];for(const [,i,e] of ends)if(e)back.lines[i].reverse();
   const groups=front?[...new Set(F)].filter(Boolean).sort():[];
-  return {...back,wrist:ends.map(e=>e[1]),front:groups.map(g=>piece(g,F.map(v=>v===g?1:0))),at,J:hand.J};
+  const wrist=ends.map(e=>e[1]),pieces=groups.map(g=>piece(g,F.map(v=>v===g?1:0)));
+  // Where a wrist line runs straight on into a piece in front, the pen does not lift: that stroke waits and is drawn whole.
+  const on=wrist.map((w,n)=>{if(n)return null;const end=back.lines[w].at(-1);for(const [i,q] of pieces.slice(0,1).entries())for(const [j,l] of q.lines.entries())for(const e of [0,1]){const c=e?l.at(-1):l[0];if(Math.hypot(c[0]-end[0],c[1]-end[1])<2.4){if(e)l.reverse();return [i,j];}}return null;});
+  return {...back,wrist,on,front:pieces,at,J:hand.J};
 }

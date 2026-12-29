@@ -10,17 +10,17 @@ const shut=pinched(0.003,[40,50,22],1),wide=pinched(0.042,[24,52,22],1);
 export const pinch=(u)=>Object.fromEntries(Object.keys(shut).map(k=>[k,[0,1,2].map(i=>(shut[k][i]??0)*(1-u)+(wide[k][i]??0)*u)]));
 export const point=()=>solve({...F(84,98,52,[0,2,8,16]),6:[2],7:[6],8:[4],1:[25,25],2:[25],3:[8]},{...TH,3:[[-5,14]]},(J)=>{
   const on=ap(J[12],[-0.004,0.010,-0.010]);return len(sub(pad(J,3),on))*2;}).pose;
-export const fist=()=>solve({...F(66,82,42,[0,4,11,20]),16:[66,9],21:[56,28],22:[88],23:[46],1:[12,28],2:[32],3:[28]},TH,(J)=>{
-  const on=ap(J[7],[0.005,0.0085,-0.014]);return len(sub(pad(J,3),on))*2;}).pose;
+export const fist=()=>solve({...F(66,82,42,[0,4,11,20]),16:[66,9],21:[56,28],22:[88],23:[46],1:[20,28],2:[40],3:[25]},{1:TH[1],2:[[-5,60],[-10,10]],3:[[0,45]]},(J)=>{
+  const on=ap(J[7],[0.002,0.0085,-0.026]);return len(sub(pad(J,3),on))*3;}).pose;
 // What each hold looks like, from where, and which of it lies in front of the thing it holds.
 const steps=(n,f)=>Array.from({length:n},(_,i)=>f(i/(n-1)));
 const spread=(u)=>F(5,6,5,[-1-3*u,1-1*u,4-7*u,4-12*u]);
 export const HOLDS={
  grip:[{pose:fist(),M:V({turn:169}),front:({part,joint})=>part>0&&joint!==21,edge:({joints})=>joints.includes(21)&&joints.some(j=>j>21),quiet:(a,b,g)=>!g&&(a===21||b===21),nails:[2,3,4,5]}],
  // In front: the thumb with the ball of it, and the end of each finger, which slides to wherever the far edge is.
- clasp:[{pose:{...F(8,84,62,[-4,1,6,16]),1:[26,14],2:[10],3:[4]},M:V({turn:182}),front:({part,joint,x,z,J,M})=>part===1||joint===1?+(x>6.6&&z>ap(M,ap(J[2],[0,0,0.008]))[2]-0.004):part>1&&joint%5>=2?part:0,edge:({x,g})=>g>1||x>8,nails:[2,3,4]}],
- pinch:steps(9,(u)=>({pose:pinch(u),skip:[5],least:2.4,nails:[1],M:V({turn:-124,spin:20-5*u}),front:({part,joint})=>part===1||joint===1})),
+ clasp:[{pose:{...F(8,84,62,[-4,1,3,10]),21:[2,10],22:[78],23:[80],1:[26,14],2:[10],3:[4]},M:V({turn:182}),front:({part,joint,x,z,J,M})=>part===1||joint===1?+(x>6.6&&z>ap(M,ap(J[2],[0,0,0.008]))[2]-0.004):part>1&&joint%5>=2?part:0,edge:({x,g})=>g>1||x>8,nails:[2,3,4]}],
+ pinch:steps(9,(u)=>({pose:pinch(u),skip:[4,5],quiet:(a,b)=>[a,b].some(j=>j===15||j===16)&&![a,b].some(j=>j>0&&j<5),least:2.4,nails:[1],M:V({turn:-124,spin:20-5*u}),front:({part,joint})=>part===1||joint===1})),
  down:steps(5,(u)=>({pose:{...spread(u),1:[14-14*u]},M:V({turn:0})})),
- point:[{pose:point(),least:2.6,nails:[],M:V({turn:-140,spin:2})}],
+ point:[{pose:point(),least:2.6,nails:[],quiet:(a,b)=>[a,b].some(j=>j>11&&j<15)&&[a,b].some(j=>[0,1,5,10,15,20].includes(j)),M:V({turn:-140,spin:2})}],
  flat:[{pose:{...F(10,18,14,[0,0,2,4]),1:[4,4],2:[6]},least:2.4,nails:[],M:view({turn:-118}),front:({part})=>part===1}],
 };
