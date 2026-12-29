@@ -158,6 +158,20 @@ export const PAPERS = {
   night: { paper: '#1c222d', dark: true, ...DARK },
 };
 
+/** The outline of something long that tapers: an arm, a tail, a scarf, a spout. One width for each point. */
+export function ribbon(points, widths) {
+  const mid = trace(points, { step: 2 }), at = measure(mid), L = at.at(-1) || 1, stops = [0];
+  for (let i = 1; i < points.length; i++) stops.push(stops[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const whole = stops.at(-1) || 1, a = [], b = [];
+  mid.forEach(([x, y], i) => {
+    const p = mid[Math.max(0, i - 1)], q = mid[Math.min(mid.length - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = at[i] / L * whole;
+    let k = 0; while (k < stops.length - 2 && u > stops[k + 1]) k++;
+    const w = lerp(widths[k], widths[k + 1] ?? widths[k], clamp((u - stops[k]) / (stops[k + 1] - stops[k] || 1))) / 2;
+    a.push([x - (q[1] - p[1]) / d * w, y + (q[0] - p[0]) / d * w]); b.push([x + (q[1] - p[1]) / d * w, y - (q[0] - p[0]) / d * w]);
+  });
+  return { a, b };
+}
+
 // ---------------------------------------------------------------- the pen
 
 const I = [1, 0, 0, 1, 0, 0];
@@ -194,6 +208,8 @@ export class Pen {
     this.m = mul(m, [c * a, s * a, -s * d, c * d, x, y]);
     try { return fn(this); } finally { this.m = m; }
   }
+  /** Where a point inside an `at` is on the page, so something outside can hold on to it. */
+  where(point) { return this.#page([point])[0]; }
   /** Squash (s < 1) or stretch (s > 1) about a point, keeping the area. */
   squash(x, y, s, fn) { return this.at(x, y, { sx: 1 / s, sy: s }, () => this.at(-x, -y, {}, fn)); }
 
@@ -423,6 +439,39 @@ export class Pen {
     });
   }
 
+  /**
+   * Something long that tapers, through `points`, with a width for each. Its start is left open, so it grows out of
+   * the body it is drawn on; its end is round. `open: false` closes both ends.
+   */
+  limb(points, widths, { open = true, wash, washing, ...o } = {}) {
+    const { a, b } = ribbon(points, widths), end = points.at(-1), before = a.length > 1 ? a.at(-2) : a[0], A = a.at(-1), B = b.at(-1);
+    const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], t = Math.atan2(A[1] - before[1], A[0] - before[0]), w = widths.at(-1) / 2, tip = [m[0] + Math.cos(t) * w, m[1] + Math.sin(t) * w];
+    const pick = (l) => l.filter((_, i) => i % 3 === 0 || i === l.length - 1), side = [...pick(a), tip, ...pick(b).reverse()];
+    if (!end) return;
+    this.shape(side, { wash, washing: { loose: 0.25, shift: [0.4, 0.4], ...washing }, line: !open, ...o });
+    if (open) this.curve(side, { taper: 0.2, ...o });
+  }
+  /**
+   * A hand seen close up, `size` across, with its wrist at (x, y). Unturned it points right, back of the hand to us.
+   *   hold: 'grip' closed round a handle | 'flat' open, palm up | 'point'
+   * For somebody drawn whole, leave hands out: their arms end in a line.
+   */
+  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', wash, name = 'hand' } = {}) {
+    const o = { w: 1.35, wobble: 0.5, wash, washing: { loose: 0.25, shift: [0.4, 0.4], strength: 0.8 } }, fine = { w: 0.95, wobble: 0.5 };
+    this.part(name, () => this.at(x, y, { rot, scale: size / 22, flip }, () => {
+      if (hold === 'grip') {
+        this.shape([[-1, -5], [7, -7.5], [15, -7], [18, -2], [17.5, 5], [13, 8.5], [6, 7.5], [-1, 5]], o);
+        for (const k of [-3, 0.7, 4.2]) this.curve([[17.3, k], [13.5, k + 0.5], [11, k + 1.2]], fine);
+        this.curve([[4, -3], [9, -5], [13.5, -4.2], [14, -1.8], [10, -0.8]], fine);
+      } else {
+        const long = hold === 'point';
+        this.shape(long ? [[-1, -5], [7, -6.5], [13, -5.5], [23, -5], [24.5, -3], [23, -1.4], [14, -1], [14.5, 4], [9, 7], [-1, 5]] : [[-1, -4], [6, -4.5], [9, -8.5], [12, -8], [11, -3], [20, -2.5], [25, -1.2], [25, 1.4], [18, 3.5], [8, 5.5], [-1, 4.5]], o);
+        if (long) for (const k of [1, 4]) this.curve([[14, k - 0.5], [11, k], [9.5, k + 0.5]], fine);
+        else for (const k of [-0.2, 1.4]) this.line([24, k], [16, k + 0.8], fine);
+      }
+    }));
+  }
+
   // ---- things people hold
 
   /**
@@ -467,17 +516,18 @@ export class Pen {
    * A four-legged animal side on, standing over (x, ground). `h` is the height of its back.
    *   kind: 'dog' | 'cat' | 'fox'   face: 1 right, -1 left   wash: its coat, `mark`: a paler or darker patch colour
    *   walk: phase of the step cycle (move it pace(h) per cycle)      sit: 0 to 1   crouch: 0 to 1, low and ready
+   *   lie: 0 to 1, down on its belly      stripes: true for a tabby
    *   leap: 0 to 1, stretched out as in a jump   tilt: the whole body, nose up (+), in radians
    *   nod: the head down (+) or up (-)   tail: -1 low to 1 high   sleep: eyes shut   collar: a colour
    * Returns { head, nose, collar, back, tail, feet } in page units: tie a lead to `collar`.
    */
-  animal(x, ground, { h = 34, kind = 'dog', face = 1, wash = 'ochre', mark, walk = null, sit = 0, crouch = 0, leap = 0, tilt = 0, nod = 0, tail = 0.4, sleep = false, collar, tone = 'ink', name = kind } = {}) {
+  animal(x, ground, { h = 34, kind = 'dog', face = 1, wash = 'ochre', mark, walk = null, sit = 0, crouch = 0, leap = 0, tilt = 0, nod = 0, tail = 0.4, lie = 0, stripes = false, sleep = false, collar, tone = 'ink', name = kind } = {}) {
     const S = { dog: { neck: 0.34, head: 0.25, snout: 0.27, leg: 0.52, bush: 0.05, long: 0.62 }, cat: { neck: 0.17, head: 0.28, snout: 0.02, leg: 0.46, bush: 0.045, long: 0.6 }, fox: { neck: 0.24, head: 0.24, snout: 0.27, leg: 0.42, bush: 0.13, long: 0.62 } }[kind];
     if (!S) throw new Error(`p.animal: no kind called "${kind}". Use dog, cat or fox.`);
-    const d = face < 0 ? -1 : 1, down = clamp(sit), low = clamp(crouch), far = clamp(leap), thin = clamp(h / 42, 0.72, 1.1), line = { tone, w: 1.35 * thin }, out = {}, walks = walk != null, L = S.long;
+    const d = face < 0 ? -1 : 1, down = clamp(sit), low = clamp(Math.max(crouch, lie)), flat = clamp(lie), far = clamp(leap), thin = clamp(h / 42, 0.72, 1.1), line = { tone, w: 1.35 * thin }, out = {}, walks = walk != null, L = S.long;
     const breath = walks ? 0.012 * Math.sin(TAU * walk * 2) : 0;
     // The two ends of the back. Sitting drops the hips under the chest; crouching drops both.
-    const raw = { hip: [lerp(-L * 0.62, -L * 0.4, down) - 0.06 * far, lerp(lerp(-0.82, -0.36, down), -0.56, low * (1 - down)) + breath], chest: [lerp(L * 0.5, L * 0.3, down) + 0.08 * far, lerp(lerp(-0.84, -0.92, down), -0.44, low) - breath] };
+    const raw = { hip: [lerp(-L * 0.62, -L * 0.4, down) - 0.06 * far, lerp(lerp(-0.82, -0.36, down), lerp(-0.56, -0.4, flat), low * (1 - down)) + breath], chest: [lerp(L * 0.5, L * 0.3, down) + 0.08 * far, lerp(lerp(-0.84, -0.92, down), lerp(-0.44, -0.4, flat), low) - breath] };
     const c = Math.cos(-tilt), s = Math.sin(-tilt), spin = ([px, py]) => { const qy = py + 0.7; return [px * c - qy * s, px * s + qy * c - 0.7]; };
     const hip = spin(raw.hip), chest = spin(raw.chest), len = S.leg * 0.56;
     const near = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
@@ -487,6 +537,7 @@ export class Pen {
         const front = i > 1, home = [(front ? raw.chest[0] : raw.hip[0]) + (i % 2 ? 0.07 : -0.05), 0];
         if (walks) { const u = (((walk + [0, 0.5, 0.25, 0.75][i]) % 1) + 1) % 1, reach = 0.27; return u < 0.6 ? [home[0] + lerp(reach, -reach, u / 0.6), 0] : [home[0] + lerp(-reach, reach, ease.inOut((u - 0.6) / 0.4)), -0.13 * Math.sin(Math.PI * (u - 0.6) / 0.4)]; }
         if (!front && down) home[0] = lerp(home[0], raw.hip[0] + 0.3, down);
+        if (front && flat) home[0] += 0.16 * flat;
         const stretch = spin([home[0] + (front ? 0.42 : -0.42), front ? -0.52 : -0.3]);
         return near(home, stretch, far);
       };
@@ -510,7 +561,8 @@ export class Pen {
         const belly = near(hip, chest, 0.5), nx = chest[0] - hip[0], ny = chest[1] - hip[1], n = Math.hypot(nx, ny), u = [nx / n, ny / n], v = [-u[1], u[0]];
         const at = (q, a, b) => [q[0] + u[0] * a + v[0] * b, q[1] + u[1] * a + v[1] * b], deep = lerp(0.33, 0.4, down);
         this.shape([at(hip, -0.2, 0.1), at(hip, -0.08, -0.09), at(belly, 0, -0.05), at(chest, 0.02, -0.1), at(chest, 0.17, 0.06), at(chest, 0.08, deep), at(belly, 0, deep * 0.86), at(hip, -0.05, deep), at(hip, -0.2, 0.24)], paint);
-        if (down > 0.4) this.curve([[hip[0] - 0.02, hip[1] + 0.08], [hip[0] + 0.2, hip[1] + 0.12], [hip[0] + 0.22, hip[1] + 0.3]], { ...line, w: 1.2 });
+        if (stripes) for (const [k, e] of [[-0.05, 0.13], [0.13, 0.15], [0.31, 0.14], [0.49, 0.12]]) { const q = [hip[0] + nx * k, hip[1] + ny * k]; this.curve([at(q, 0, -0.03), at(q, 0.03, e * 0.6), at(q, 0.01, e)], { tone, w: 1 * thin, alpha: 0.75 }); }
+        if (down > 0.4 || flat > 0.4) this.curve([[hip[0] - 0.02, hip[1] + 0.08], [hip[0] + 0.2, hip[1] + 0.12], [hip[0] + 0.22, hip[1] + 0.3]], { ...line, w: 1.2 });
       });
       leg(2);
       const a = lerp(-1.02, -0.45, low) + nod * 0.7 - tilt * 0.5, base = [chest[0] + 0.04, chest[1] + 0.06], skull = [base[0] + Math.cos(a) * (S.neck + 0.12), base[1] + Math.sin(a) * (S.neck + 0.12)];

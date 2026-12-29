@@ -24,11 +24,11 @@ for (const run of runs) for (const b of briefs) {
     const canvas = createCanvas(W, H), stage = createStage(mod, { canvas, make }), ctx = canvas.getContext('2d');
     const empty = createCanvas(W, H), blank = createStage({ meta: mod.meta, draw() {} }, { canvas: empty, make }); blank.shoot(0);
     const px = (c) => c.getContext('2d').getImageData(0, 0, W, H).data, far = (a, z) => { let s = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - z[i]) + Math.abs(a[i + 1] - z[i + 1]) + Math.abs(a[i + 2] - z[i + 2]) > 60) s++; return (s * 400) / a.length; };
-    const paper = px(empty), move = [], poses = [], cols = 4, count = 12; let last, first;
+    const paper = px(empty), move = [], poses = [], cols = 4, count = 12; let last;
     // Compare each frame with the one a whole boil earlier: what is left is real movement.
     const past = [], cycle = stage.pen.hold * stage.pen.cycle;
     for (let f = 0; f < stage.frames; f++) {
-      stage.shoot(f); const now = px(canvas); first ??= now; last = now; past.push(now); if (past.length > cycle + 1) past.shift();
+      stage.shoot(f); const now = px(canvas); last = now; past.push(now); if (past.length > cycle + 1) past.shift();
       move.push(past.length > cycle ? far(past[0], now) : 0);
       const at = poses.length; if (at < count && f === Math.round((at * (stage.frames - 1)) / (count - 1))) { const c = createCanvas(W, H); c.getContext('2d').drawImage(canvas, 0, 0); poses.push(c); }
     }
@@ -36,7 +36,7 @@ for (const run of runs) for (const b of briefs) {
     poses.forEach((c, i) => x.drawImage(c, (i % cols) * (W + 8), Math.floor(i / cols) * (H + 8)));
     fs.writeFileSync(path.join(out, `${n}.png`), sheet.toBuffer('image/png'));
     const still = move.filter((m) => m < 0.4).length / move.length;
-    rows.push({ id: b.id, facts: `${stage.frames / stage.meta.fps}s  blank paper ${Math.round(100 - far(paper, last))}%  still ${Math.round(still * 100)}% of the time  movement ${move.map((m) => Math.min(9, Math.round(m))).join('')}  lines ${fs.readFileSync(file, 'utf8').split('\n').length}${b.loop ? `  wrap ${far(first, last).toFixed(1)}` : ''}` });
+    rows.push({ id: b.id, facts: `${stage.frames / stage.meta.fps}s  blank paper ${Math.round(100 - far(paper, last))}%  still ${Math.round(still * 100)}% of the time  movement ${move.map((m) => Math.min(9, Math.round(m))).join('')}  lines ${fs.readFileSync(file, 'utf8').split('\n').length}` });
   } catch (e) { rows.push({ id: b.id, facts: `BROKEN: ${e.message}` }); }
 }
 fs.writeFileSync(path.join(out, 'key.json'), JSON.stringify(key, null, 1));

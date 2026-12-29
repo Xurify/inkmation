@@ -31,11 +31,11 @@ Line options: `tone`, `w` (width, 1.5), `taper` (0 blunt to 1), `alpha`, `wobble
 
 Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for that wash), `hatch: true` or options, `paper: false` (see through) and `line: false`.
 
-Point lists: `kit.oval(cx, cy, rx, ry, { from, to })`, `kit.rect(x, y, w, h)`, `kit.cloud(cx, cy, rx, ry, bumps)` for tree crowns, bushes and clouds.
+Point lists: `kit.oval(cx, cy, rx, ry, { from, to })` (from 0 at the right, clockwise; for the front of a bowl or rim use 0 to 0.5), `kit.rect(x, y, w, h)`, `kit.cloud(cx, cy, rx, ry, bumps)` for tree crowns, bushes and clouds.
 
 ## Placing
 
-`p.at(x, y, { rot, scale, sx, sy, flip }, fn)` moves what `fn` draws. The pen keeps its width at any scale, so a small copy still looks drawn by the same pen. `p.squash(x, y, s, fn)` squashes about a point; inside it you go on using the coordinates you had. The two nest: an inner `at` starts from the outer one's origin, not from the page's. `p.part(name, fn)` names a part.
+`p.at(x, y, { rot, scale, sx, sy, flip }, fn)` moves what `fn` draws. The pen keeps its width at any scale, so a small copy still looks drawn by the same pen. `p.squash(x, y, s, fn)` squashes about a point; inside it you go on using the coordinates you had. The two nest: an inner `at` starts from the outer one's origin, not from the page's. `p.part(name, fn)` names a part. `p.where([x, y])`, called inside, gives that point on the page: a spout that tea runs from, a handle that fingers hold.
 
 ## Words
 
@@ -60,9 +60,14 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })`, `kit.rect(x, y, w, h)`, `
 
 `p.animal(x, ground, { kind, h })` is a dog, a cat or a fox side on. `h` is the height of its back. Use it before you draw one yourself: four legs that walk are hard.
 
-- `walk`: move it `kit.pace(h)` per whole phase. `sit`, `crouch`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `collar: 'mark'`.
+- `walk`: move it `kit.pace(h)` per whole phase. `sit`, `crouch`, `lie`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `stripes: true` for a tabby. `collar: 'mark'`.
 - It returns `head`, `nose`, `collar`, `back`, `tail` and `feet`. A lead is a curve from `her.right` to `dog.collar` with a point in the middle that hangs lower.
 - Next to somebody of height 60: a dog 24 to 30, a cat 16, a fox 20.
+
+## Limbs and hands
+
+- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.joint(from, to, a, b, side)` finds an elbow.
+- `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `point`. Draw the handle first, then the hand over it. Only for close-ups: somebody drawn whole has arms that end in a line.
 
 ## Books
 
