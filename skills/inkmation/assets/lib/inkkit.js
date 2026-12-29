@@ -162,7 +162,9 @@ export function tiles(travel, gap, { kinds = 1, from = -160, to = 480 } = {}) {
 
 // Where the shoulders are on a standing figure, and what a pose is when nothing is asked of it.
 const SHOULDER = { left: [-0.085, -0.63], right: [0.085, -0.63] };
-export const REST = { sit: 0, lean: 0, nod: 0, left: [-0.17, -0.36], right: [0.17, -0.36] };
+export const REST = { sit: 0, lean: 0, nod: 0, left: [-0.16, -0.305], right: [0.16, -0.305], feet: [[-0.075, 0], [0.075, 0]] };
+// How far a pose has left rest behind, 0..1. Near rest an arm hangs or swings by itself, so a gesture grows out of the walk.
+const away = (q, rest, room) => (q ? ease.inOut(clamp(Math.hypot(q[0] - rest[0], q[1] - rest[1]) / room)) : 0);
 const mix = (name, a, b, u) => {
   if (typeof a === 'number' && typeof b === 'number') return lerp(a, b, u);
   if (!Array.isArray(a) || !Array.isArray(b)) return u < 1 ? a : b;
@@ -686,7 +688,7 @@ export class Pen {
   person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, holds, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
     if (hips) { x = hips[0] + face * 0.21 * sit * h; ground = hips[1] + lerp(0.3, seat + 0.025, sit) * h; }
     const side = Math.min(1, Math.abs(face)), go = walk && typeof walk === 'object' ? walk : null, dir = face < 0 ? -1 : 1, stick = outfit === 'stick', walks = go ? go.going : walk != null, amount = go ? go.far : 1;
-    if (go) { if (walks) feet ??= go.feet; walk = go.phase; }
+    if (go) { walk = go.phase; }
     const down = clamp(sit, -0.2, 1.1);
     // The body is highest when it passes over the foot that is down.
     const apart = go && walks ? Math.abs(go.feet[0][0] - go.feet[1][0]) : 0, bob = go ? (walks ? 0.02 * clamp(apart / 0.3 - 0.3) : 0) : walks ? -0.018 * (1 - Math.cos(TAU * walk * 2)) / 2 : 0;
@@ -700,7 +702,9 @@ export class Pen {
     const page = (q) => [x + q[0] * h, ground + q[1] * h], results = () => Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)])), outer = this.m;
     this.part(name, () => this.at(x, ground, { scale: h }, () => {
       const footAt = (i) => {
-        if (feet) return feet[i];
+        const mine = feet ? away(feet[i], REST.feet[i], 0.08) : 0;
+        if (feet && (mine === 1 || !walks)) return feet[i];
+        if (go && walks) return feet ? [lerp(go.feet[i][0], feet[i][0], mine), lerp(go.feet[i][1], feet[i][1], mine)] : go.feet[i];
         const flat = (i ? 0.075 : -0.075) * (stick ? 1.7 : 1);
         if (!walks) return [lerp(flat, face ? dir * (i ? 0.055 : -0.02) : flat, clamp(down)), -lift];
         const u = (((walk + i * 0.5) % 1) + 1) % 1;
@@ -726,10 +730,10 @@ export class Pen {
         // A free arm hangs from its shoulder and swings against the legs. A sitting one rests on the knee.
         const loose = [from[0] + out1 * (stick ? 0.17 : 0.075), from[1] + 0.325], swung = [from[0] + Math.sin(swing * out1) * 0.335, from[1] + Math.cos(swing) * 0.335], hang = walks ? [lerp(loose[0], swung[0], amount), lerp(loose[1], swung[1], amount)] : loose;
         const rest = face && down > 0 ? [lerp(hang[0], out.knees[i][0], clamp(down)), lerp(hang[1], out.knees[i][1] - 0.015, clamp(down))] : hang;
-        const to = within(from, hand ?? rest, 0.36), dx = to[0] - from[0], dy = to[1] - from[1];
+        const own = away(hand, i ? REST.right : REST.left, 0.14), to = within(from, hand ? [lerp(rest[0], hand[0], own), lerp(rest[1], hand[1], own)] : rest, 0.36), dx = to[0] - from[0], dy = to[1] - from[1];
         // An elbow drops below a hand held out or up, and points away from the body (behind it, walking) when the hand hangs.
         // It turns over smoothly: halfway, the elbow points at us and the arm looks straight.
-        const held = clamp((1.2 * Math.abs(dx) - dy) / 0.12 + 0.5), bend = hand ? lerp(-out1, clamp(dx / 0.1, -1, 1), held) : lerp(-out1, dir, Math.max(walks ? amount : 0, side * clamp(down * 1.5)));
+        const held = clamp((1.2 * Math.abs(dx) - dy) / 0.12 + 0.5), easy = lerp(-out1, dir, Math.max(walks ? amount : 0, side * clamp(down * 1.5))), bend = lerp(easy, lerp(-out1, clamp(dx / 0.1, -1, 1), held), own);
         out[i ? 'right' : 'left'] = to;
         return { from, to, elbow: elbowAt(from, to, bend) };
       });
@@ -749,24 +753,27 @@ export class Pen {
           if (outfit === 'coat') this.line(body([face * 0.05, top + 0.05]), body([face * 0.06, 0.02]), { tone: 'graphite', w: 0.8 });
         });
       }
-      const neck = body([0, top - 0.045]), turn = tip * 0.6 + dir * nod, lx = face * 0.05, dark = hairTone ?? tone;
+      const neck = body([0, top - 0.045]), turn = tip * 0.6 + dir * nod, lx = face * 0.05, night = this.dark && tone === 'ink', dark = hairTone ?? (night ? '#39404d' : tone), ink = night ? '#141820' : tone;
       out.neck = neck; out.lap = [(hip[0] + out.knees[1][0]) / 2, Math.min(hip[1], out.knees[1][1]) - 0.03]; out.head = [neck[0] + Math.sin(turn) * r, neck[1] - Math.cos(turn) * r]; out.hip = hip;
       if (holds) { const m = this.m; this.m = outer; try { this.part('holds', () => holds(results())); } finally { this.m = m; } }
       for (const i of [0, 1]) if (!behind || i !== far) arm(i);
       this.part('head', () => this.at(neck[0], neck[1], { rot: turn }, () => {
         const cy = -r;
-        if (hair === 'bun') this.blot(oval(-face * 0.08, cy - r * 1.2, 0.058, 0.052), { tone: dark });
-        if (hair === 'long') this.blot([[-r * 0.9, cy - r * 0.7], [0, cy - r * 1.12], [r * 0.9, cy - r * 0.7], [r * 1.1, cy + r * 0.7], [r * 0.95, cy + r * 1.35], [-r * 0.95, cy + r * 1.35], [-r * 1.1, cy + r * 0.7]], { tone: dark });
-        this.loop(0, cy, r, r, { ...line, wobble: 0.5 });
-        if (hair !== 'none') this.blot([[-r * 1.02, cy - 0.01], [-r * 0.86, cy - r * 0.72], [0, cy - r * 1.14], [r * 0.86, cy - r * 0.72], [r * 1.02, cy - 0.01], [r * 0.7 + lx, cy - r * 0.42], [lx, cy - r * 0.52], [-r * 0.7 + lx, cy - r * 0.42]], { tone: dark, wobble: 0.4 });
+        const rim = (points) => { if (night) this.curve([...points, points[0], points[1]], { tone, w: 1.1, wobble: 0.4 }); };
+        if (hair === 'bun') { const bun = oval(-face * 0.08, cy - r * 1.2, 0.058, 0.052); this.blot(bun, { tone: dark }); rim(bun); }
+        // Long hair falls behind the head, on both sides seen from the front and down the back from the side.
+        if (hair === 'long') for (const k of [-1, 1]) { if (face * k > 0.3) continue; const lock = [[k * r * 0.3, cy - r], [k * r * 1.02, cy - r * 0.45], [k * r * 1.2, cy + r * 0.5], [k * r * 1.32, cy + r * 1.35], [k * r * 0.95, cy + r * 1.55], [k * r * 0.62, cy + r * 1.05], [k * r * 0.5, cy]]; this.blot(lock, { tone: dark }); rim(lock); }
+        this.loop(0, cy, r, r, { ...line, wobble: 0.5, ...(night ? { wash: 'ink', washing: { strength: 3.4, loose: 0.1, shift: [0, 0] } } : {}) });
+        const cap = [[-r * 1.02, cy - 0.01], [-r * 0.86, cy - r * 0.72], [0, cy - r * 1.14], [r * 0.86, cy - r * 0.72], [r * 1.02, cy - 0.01], [r * 0.7 + lx, cy - r * 0.42], [lx, cy - r * 0.52], [-r * 0.7 + lx, cy - r * 0.42]];
+        if (hair !== 'none') { this.blot(cap, { tone: dark, wobble: 0.4 }); if (night) this.curve(cap.slice(0, 5), { tone, w: 1.3, wobble: 0.4 }); }
         if (stick && face === 0 && mouth === 'none') return;
         for (const k of [-1, 1]) this.part('eye', () => {
           const ex = lx + k * 0.047, ey = cy + 0.012;
-          if (blink) this.line([ex - 0.018, ey], [ex + 0.018, ey], { tone, w: 0.9 }); else this.dot(ex, ey, 0.0165, tone);
+          if (blink) this.line([ex - 0.018, ey], [ex + 0.018, ey], { tone: ink, w: 0.9 }); else this.dot(ex, ey, 0.0165, ink);
         });
         this.part('mouth', () => { const curve = { smile: 0.022, flat: 0, sad: -0.022 }[mouth];
-        if (curve !== undefined) this.curve([[lx - 0.04, cy + 0.07 - curve / 2], [lx, cy + 0.07 + curve / 2], [lx + 0.04, cy + 0.07 - curve / 2]], { tone, w: 1 });
-        if (mouth === 'open') this.blot(oval(lx, cy + 0.075, 0.026, 0.03), { tone, wobble: 0.3 }); });
+        if (curve !== undefined) this.curve([[lx - 0.04, cy + 0.07 - curve / 2], [lx, cy + 0.07 + curve / 2], [lx + 0.04, cy + 0.07 - curve / 2]], { tone: ink, w: 1 });
+        if (mouth === 'open') this.blot(oval(lx, cy + 0.075, 0.026, 0.03), { tone: ink, wobble: 0.3 }); });
       }));
     }));
     return results();
