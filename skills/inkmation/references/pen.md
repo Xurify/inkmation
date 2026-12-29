@@ -49,11 +49,13 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 - **Make them big.** One or two people are 80 to 100 high on the page of 180. At 55 their faces are lost.
 - `face`: 1 right, -1 left, 0 at you. A `kit.keys` from 1 to -1 turns them round. `mouth`: `smile`, `flat`, `sad`, `open`, `none`. `blink: true`.
 - `left`, `right`: the hand on that side of the page, whichever way they face. Where it is, from the feet, in heights: `[0.4, -0.8]` is up and out. Elbows bend themselves, and a hand too far away stops at the arm's reach, 0.36 from the shoulder. Leave a hand out, or near `kit.REST`, and it hangs, swings with the walk, or rests on the knee.
-- `sit`: 0 standing to 1 sitting. The feet stay where they are and the hips go back 0.21 of `h`. `p.chair(x, ground, { h, face })` with the same `x`, `h` and `face` is under them. For your own bench or bed, put its top 0.2 of `h` up, or say `seat`. `hips: [x, y]` sits them on a point instead: a lap, a saddle, the edge of a bed. A child on a lap is `p.person(0, 0, { h: 0.55 * h, hips: him.lap, sit: 1, ... })`.
+- `sit`: 0 standing to 1 sitting. The feet stay where they are and the hips go back 0.21 of `h`. `p.chair(x, ground, { h, face })` with the same `x`, `h` and `face` is under them. For your own bench or bed, put its top 0.2 of `h` up, or say `seat`. `hips: [x, y]` sits them on a point instead: a lap, a saddle, the edge of a bed. `astride: () => { ... }` draws what is between their legs, a bicycle or a horse. A child on a lap is `p.person(0, 0, { h: 0.55 * h, hips: him.lap, sit: 1, ... })`.
 - `lean`: the body forward (+) or back (-). `nod`: the head down (+) or up (-). Small numbers: 0.1 is a mood, 0.3 is bending over something.
 - `feet: [[x, y], [x, y]]`: put the feet somewhere yourself, for a kick, a pedal or a step. `lift`: how far the body is off the ground.
 - `walk`: a `kit.stroll(...)` to go somewhere, or a phase to walk on the spot: see motion.md.
 - `name`: give each person their own.
+
+**Hands and feet on something:** `leftAt`, `rightAt: [x, y]` and `feetAt: [[x, y], [x, y]]` are points on the page: a handlebar, a pedal, a door handle, the edge of a book, somebody else's hand. An arm reaches 0.36 of `h` from the shoulder and a leg 0.39 from the hip. Further than that it stretches out and falls short, so move the person nearer.
 
 **It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. **In their arms:** `holds: (him) => { ... }` draws a child, a cat or a parcel over the body and under the near arm, so the arm goes round it. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
 
@@ -61,7 +63,7 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 
 `p.animal(x, ground, { kind, h })` is a dog, a cat or a fox side on. `h` is the height of its back. Use it before you draw one yourself: four legs that walk are hard.
 
-- `walk`: as for a person, with `legs: 4` in the stroll. `sit`, `crouch`, `lie`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `stripes: true` for a tabby. `collar: 'mark'`.
+- `walk`: as for a person, with `legs: 4` in the stroll. `sit`, `crouch`, `lie`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `jump`: a whole `kit.leap`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `stripes: true` for a tabby. `collar: 'mark'`.
 - It returns `head`, `nose`, `collar`, `back`, `tail` and `feet`. `collar` is at the back of the neck. A lead is a curve from `her.right` to `dog.collar` with a point in the middle that hangs lower.
 - Next to somebody of height 60: a dog 24 to 30, a cat 16, a fox 20.
 

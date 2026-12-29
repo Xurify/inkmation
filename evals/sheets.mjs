@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Turn finished runs into things to judge: node evals/sheets.mjs <folder>
+// Turn finished runs into things to judge: node evals/sheets.mjs <folder> [briefs.json]
 // For each scene: a sheet of 12 poses in order, named by number only, and a line of facts. key.json says which is which.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const here = path.dirname(fileURLToPath(import.meta.url)), dir = path.resolve(process.argv[2] ?? '.');
 const { createCanvas } = createRequire(path.join(here, '../skills/inkmation/package.json'))('@napi-rs/canvas');
 const { motionCheck, say } = await import(pathToFileURL(path.join(here, '../skills/inkmation/scripts/motion.mjs')).href);
-const briefs = Object.values(JSON.parse(fs.readFileSync(path.join(here, 'briefs.json'), 'utf8'))).flat();
+const briefs = Object.values(JSON.parse(fs.readFileSync(process.argv[3] ?? path.join(here, 'briefs.json'), 'utf8'))).flat();
 const runs = fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, 'TASK.md'))).sort();
 const out = path.join(dir, 'review'), key = {}, rows = [];
 fs.mkdirSync(out, { recursive: true });

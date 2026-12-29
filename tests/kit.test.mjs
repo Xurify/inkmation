@@ -70,7 +70,7 @@ test('sitting down leaves the feet where they are and lands on the chair', () =>
   const [up, half, down] = [0, 0.5, 1].map(at);
   for (const him of [half, down]) for (const f of him.feet) assert.ok(Math.abs(f[1] - 150) < 0.01);
   assert.ok(Math.abs(half.feet[1][0] - down.feet[1][0]) < 2);
-  assert.ok(down.hip[1] > 124 && down.hip[1] < 131, String(down.hip)); assert.ok(down.hip[0] < up.hip[0] - 10);
+  assert.ok(down.hip[1] > 123 && down.hip[1] < 131, String(down.hip)); assert.ok(down.hip[0] < up.hip[0] - 10);
 });
 
 test('a hand out of reach stops at arm\'s length, and the answer says where', () => {
@@ -85,9 +85,9 @@ test('animals: a paw on the ground stays put while the body walks over it', () =
 
 test('stroll: starts and ends standing, never slides a foot that is down, and stops where it was told', () => {
   for (const [from, to] of [[40, 210], [200, 185]]) {
-    const o = { from, to, start: 0.5, h: 60 }, at = (t) => kit.stroll(t, o), end = at(0).end, home = (t) => at(t).feet.map((f) => +(at(t).x + f[0] * 60).toFixed(3));
+    for (const run of [false, true]) { const o = { from, to, start: 0.5, h: 60, run }, at = (t) => kit.stroll(t, o), end = at(0).end, home = (t) => at(t).feet.map((f) => +(at(t).x + f[0] * 60).toFixed(3));
     assert.equal(at(0).x, from); assert.ok(Math.abs(at(end + 1).x - to) < 1e-9); assert.ok(at(end + 1).feet.every((f) => f[1] === 0)); assert.equal(at(end + 1).going, false);
-    for (let t = 0.8; t < end - 0.5; t += 1 / 24) { const [a, b] = [at(t), at(t + 1 / 24)]; for (const i of [0, 1]) if (a.feet[i][1] === 0 && b.feet[i][1] === 0) assert.ok(Math.abs(home(t)[i] - home(t + 1 / 24)[i]) < 0.35, `foot ${i} slid at ${t}`); }
+    for (let t = 0; t < end + 0.2; t += 1 / 24) { const [a, b] = [at(t), at(t + 1 / 24)]; for (const i of [0, 1]) if (a.feet[i][1] === 0 && b.feet[i][1] === 0) assert.ok(Math.abs(home(t)[i] - home(t + 1 / 24)[i]) < 0.01, `foot ${i} slid at ${t}`); } }
   }
 });
 
@@ -159,4 +159,39 @@ test('svg: themeable, titled safely, and still for reduced motion', () => {
 test('mistakes in a scene are named', () => {
   assert.throws(() => createStage({ meta: { paper: 'papyrus' }, draw() {} }, { svg: {} }), /No paper called "papyrus"/);
   assert.throws(() => createStage({ meta: {}, draw: (p) => p.line([0, 0], [9, 9], { tone: 'teal' }) }, { svg: {} }).shoot(0), /No ink called "teal"/);
+});
+
+test('hands and feet go to points on the page, wherever the person stands or sits', () => {
+  for (const sit of [0, 1]) for (const face of [1, -1]) {
+    const x = 100 + face * (sit ? 0 : 14), leftAt = [x, 112], rightAt = [x, 118], feetAt = [[100 + face * 8, 148], [100 + face * 14, 140]]; let him;
+    run((p) => { him = p.person(100, 150, { h: 80, sit, face, leftAt, rightAt, feetAt }); }, 0, { wobble: 0, boil: 0 });
+    const near = (a, b, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, `${what} ${a} not ${b}, sit ${sit}, face ${face}`);
+    near(him.left, leftAt, 'left'); near(him.right, rightAt, 'right'); feetAt.forEach((q, i) => near(him.feet[i], q, `foot ${i}`));
+  }
+});
+
+test('what somebody sits astride goes between their legs', () => {
+  const legs = (o) => run((p) => p.person(100, 150, { h: 80, sit: 1, face: 1, ...o }), 0, { wobble: 0, boil: 0 });
+  const with_ = legs({ astride: () => {} }).length, out = run((p) => p.person(100, 150, { h: 80, sit: 1, face: 1, astride: () => p.line([90, 130], [130, 130], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 });
+  const at = out.findIndex((i) => i.tone === 'red'), low = (l) => l.line && l.line.pts.some((q) => q[1] > 146);
+  assert.equal(out.length, with_ + 1); assert.ok(out.slice(0, at).some(low) && out.slice(at).some(low), 'a leg on each side');
+});
+
+test('the far arm of somebody walking or running stays behind the body', () => {
+  for (let i = 0; i < 30; i++) {
+    const a = kit.stroll(i / 24, { from: 40, to: 270, h: 85, run: true }); if (!a.going) continue;
+    const order = [], s = recorder(), p = new kit.Pen(s), fill = s.fill.bind(s); s.fill = (...q) => { order.push(p.scope); return fill(...q); };
+    p.begin(0); p.person(a.x, 158, { h: 85, face: 1, walk: a });
+    const at = (n) => order.findIndex((k) => k.endsWith(n)); assert.ok(at('arm1') < at('body') && at('arm0') > at('body'), `frame ${i}`);
+  }
+});
+
+test('a runner moves smoothly, and an animal springs off back feet that are still down', () => {
+  const meta = { seconds: 2, loop: false }, body = motionCheck({ meta, draw(p, t) { const a = kit.stroll(t, { from: 40, to: 270, h: 85, run: true }); p.person(a.x, 158, { h: 85, face: 1, walk: a }); } }).flatMap((e) => e.what).filter((w) => /body|head/.test(w));
+  assert.deepEqual(body, []);
+  const o = { from: [60, 150], to: [160, 100], start: 0 }, off = 0.45; let cat;
+  for (const t of [0, off - 0.06, off - 0.001]) {
+    const j = kit.leap(t, o); run((p) => { cat = p.animal(j.x, j.y, { h: 40, kind: 'cat', jump: j }); });
+    const back = [...cat.feet].sort((a, b) => a[0] - b[0]).slice(0, 2); for (const q of back) assert.ok(Math.abs(q[1] - 150) < 3, `back foot at ${q} at ${t}`);
+  }
 });

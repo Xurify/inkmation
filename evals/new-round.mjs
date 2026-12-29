@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Make the folders for one round: node evals/new-round.mjs <folder> <tune|held> [scenes per run, 3]
+// Make the folders for one round: node evals/new-round.mjs <folder> <tune|held> [scenes per run, 3] [briefs.json]
 // Each run gets its own copy of the skill as it is now and a TASK.md. Give one fresh agent one folder and nothing else.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = path.dirname(fileURLToPath(import.meta.url)), [dir, set, per = 3] = process.argv.slice(2);
-const briefs = JSON.parse(fs.readFileSync(path.join(here, 'briefs.json'), 'utf8'))[set];
+const here = path.dirname(fileURLToPath(import.meta.url)), [dir, set, per = 3, file = path.join(here, 'briefs.json')] = process.argv.slice(2);
+const briefs = JSON.parse(fs.readFileSync(file, 'utf8'))[set];
 if (!dir || !briefs) { console.error('node evals/new-round.mjs <folder> <tune|held> [3]'); process.exit(1); }
 for (let i = 0; i * per < briefs.length; i++) {
   const run = path.resolve(dir, `${set}-${i + 1}`), mine = briefs.slice(i * per, (i + 1) * per);
