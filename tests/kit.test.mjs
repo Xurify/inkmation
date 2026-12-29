@@ -239,3 +239,17 @@ test('something carried stays in both hands from the chest to the ground, clear 
     if (down > 0.999) { assert.equal(box[1], 150); assert.ok((box[0] - 100) * face - size[0] / 2 > 0.15 * 80, 'on the toes'); }
   }
 });
+
+test('an eye closes with a lid and a hand opens at its fingers: nothing solid is stretched', () => {
+  const calm = { wobble: 0, boil: 0 }, eye = (close) => run((p) => p.eye(50, 50, 10, { close, iris: 'ochre', lid: 'grey' }), 0, calm);
+  const ring = (c) => eye(c).filter((i) => i.line).at(-1).line.pts; assert.deepEqual(ring(0), ring(1)); assert.deepEqual(ring(0), ring(0.5));
+  const lid = (c) => Math.max(...eye(c).filter((i) => i.line).at(-3).line.pts.map((q) => q[1])); assert.ok(lid(0.2) < lid(0.5) && lid(0.5) < lid(1) && lid(1) < 60.5);
+  let tips; const gap = (open) => { run((p) => { tips = p.hand(50, 50, { hold: 'pinch', open }); }, 0, calm); return Math.hypot(tips.finger[0] - tips.thumb[0], tips.finger[1] - tips.thumb[1]); };
+  assert.ok(gap(0) < 4 && gap(1) > 14);
+  const palm = (open) => run((p) => p.hand(50, 50, { hold: 'pinch', open }), 0, calm).filter((i) => i.line).map((i) => i.line.pts).filter((l) => Math.hypot(l[0][0] - 49, l[0][1] - 45) < 0.5); assert.equal(palm(0).length, 1); assert.deepEqual(palm(0), palm(1));
+});
+
+test('somebody turning to face us does not flick a foot round', () => {
+  const toes = (face) => run((p) => p.person(100, 150, { h: 80, face }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line && i.line.pts.every((q) => q[1] > 149)).map((i) => i.line.pts.at(-1)[0]);
+  let last = toes(1); for (let f = 0.95; f >= 0; f -= 0.05) { const now = toes(f); now.forEach((x, i) => assert.ok(Math.abs(x - last[i]) < 1.5)); last = now; }
+});

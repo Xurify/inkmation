@@ -23,9 +23,10 @@ What is left out of a key stays as it was, and the same pose twice is a hold. Ha
 3. **The body leads, the rest trails.** Head and hips go first. Hair, a scarf, a tail or a bag use the same keys read a little late: `kit.keys(t - 0.08, list)`.
 4. **Weight shows in the time.** Heavy things start slowly and stop slowly. Falling speeds up: `'in'`. Nothing alive moves at one speed, except a steady walk.
 5. **What touches the ground stays put.** Feet, chair legs and paws do not slide: use `kit.stroll` below.
-6. **What is held stays held.** Draw it at the point `p.person` or `p.animal` returned, never at a point you worked out twice.
-7. **Never fade or swap a drawing.** A thing arrives by moving, growing or being drawn.
-8. **Then leave it alone.** Hold the last pose for a second. No swaying to fill the time.
+6. **Solid things stay solid.** A palm, a head, an eye or a box moves and turns, but its shape does not stretch. What bends, bends at a joint.
+7. **What is held stays held.** Draw it at the point `p.person` or `p.animal` returned, never at a point you worked out twice.
+8. **Never fade or swap a drawing.** A thing arrives by moving, growing or being drawn.
+9. **Then leave it alone.** Hold the last pose for a second. No swaying to fill the time.
 
 - **The boil** runs by itself: three tracings in turn, each held for a sixth of a second. `meta.line: { boil: 0.5 }` calms it, `0` stops it, `hold: 1` makes it nervous. A held pose with only the boil already looks alive, so most things should not move.
 - **Drawing on.** `p.drawOn(u, fn, { pen: true })` draws `fn` up to `u`, in the order written. Ease it: `ease.inOut(span(t, 0, 2))`. Two seconds is right for most drawings. Finish drawing before anything moves. One `drawOn` inside another gives up its own timing: the outer one decides.
@@ -67,4 +68,4 @@ A story that draws itself is not a loop. Set `loop: false`: on a page it stops a
 - **Steam:** two or three wisps, drawn on one after another.
 - **Water:** three wave lines, darker and higher as they come nearer, all moving by one crest per loop.
 - **Light:** a pale wash and two or three thin lines inside it.
-- **Blink:** `blink: true` for 0.15 s.
+- **Blink:** `blink: true` for 0.15 s. With `p.eye`, 0.1 s down and 0.2 s up. A slow, sleepy one goes down in 0.7 s, stays shut 0.4 s and opens faster than it closed, in about 0.4 s; the head sinks a little with the lids and comes up with them.

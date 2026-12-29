@@ -59,7 +59,7 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 
 **Which arm is in front:** facing right, `right` is the far arm and the body covers it; facing left, `left` is. A far hand sent more than 0.2 of `h` back across the body comes in front of it, so reach forward with the far hand and hold things at the back with the near one.
 
-**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. **In their arms:** `holds: (him) => { ... }` draws a child, a cat or a parcel over the body and under the near arm, so the arm goes round it. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
+**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units, and `tilt`, the angle of the head, for a hat or a ribbon. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. **In their arms:** `holds: (him) => { ... }` draws a child, a cat or a parcel over the body and under the near arm, so the arm goes round it. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
 
 ## Animals
 
@@ -71,8 +71,9 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 
 ## Limbs and hands
 
-- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.ribbon(points, widths)` gives its two edges, `{ a, b }`; a bend tighter than the width pinches, so use more points or a thinner width there. `kit.joint(from, to, a, b, side)` finds an elbow or a knee: `side` 1 bends it clockwise from the straight line, -1 the other way.
-- `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `point`. The middle of a grip is 0.5 of `size` from the wrist: put that on the handle, and draw the handle first. Only for close-ups: somebody drawn whole has arms that end in a line.
+- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `p.hatch` lines stay with the page, so on something that turns draw the shading as a few lines of its own. `kit.ribbon(points, widths)` gives its two edges, `{ a, b }`; a bend tighter than the width pinches, so use more points or a thinner width there. `kit.joint(from, to, a, b, side)` finds an elbow or a knee: `side` 1 bends it clockwise from the straight line, -1 the other way.
+- `p.eye(x, y, r, { close, iris, lid, look })`: a round eye for an owl, a frog, a fish or a face seen close up. `close` 0 to 1 brings a lid down over it. Give `lid` the wash of the face round the eye, or none on a pale face. Never squash an eye to close it.
+- `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `down` (palm down), `point`, or `pinch` with `open` 0 to 1 for scissors, a cork, a thread or a pencil: only the thumb and fingers move, and it returns `{ finger, thumb }`, their tips on the page. The wrist is open, about 0.45 of `size` across: draw a `p.limb` that wide up to it. Never draw a palm that changes shape. The middle of a grip is 0.5 of `size` from the wrist: put that on the handle, and draw the handle first. Only for close-ups: somebody drawn whole has arms that end in a line.
 
 ## Books
 

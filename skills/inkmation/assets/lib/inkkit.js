@@ -522,23 +522,54 @@ export class Pen {
   }
   /**
    * A hand seen close up, `size` across, with its wrist at (x, y). Unturned it points right, back of the hand to us.
-   *   hold: 'grip' closed round a handle | 'flat' open, palm up | 'point'
+   *   hold: 'grip' closed round a handle | 'flat' open, palm up | 'down' open, palm down | 'point'
+   *         'pinch' thumb and fingers, `open` 0 to 1: scissors, a cork, a thread. The palm keeps its shape, only the fingers move
+   * The wrist is left open, so it grows out of a `p.limb`. Gives back `{ finger, thumb }`, the tips of a pinch, on the page.
    * For somebody drawn whole, leave hands out: their arms end in a line.
    */
-  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', wash, name = 'hand' } = {}) {
-    const o = { w: 1.35, wobble: 0.5, wash, washing: { loose: 0.25, shift: [0.4, 0.4], strength: 0.8 } }, fine = { w: 0.95, wobble: 0.5 };
+  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', open = 0, wash, name = 'hand' } = {}) {
+    const o = { w: 1.35, wobble: 0.5, wash, washing: { loose: 0.25, shift: [0.4, 0.4], strength: 0.8 } }, fine = { w: 0.95, wobble: 0.5 }, tips = {};
+    const outline = (points) => { this.shape(points, { ...o, line: false }); this.curve(points, { w: o.w, wobble: 0.5, taper: 0.1 }); };
     this.part(name, () => this.at(x, y, { rot, scale: size / 22, flip }, () => {
       if (hold === 'grip') {
-        this.shape([[-1, -5], [7, -7.5], [15, -7], [18, -2], [17.5, 5], [13, 8.5], [6, 7.5], [-1, 5]], o);
+        outline([[-1, -5], [7, -7.5], [15, -7], [18, -2], [17.5, 5], [13, 8.5], [6, 7.5], [-1, 5]]);
         for (const k of [-3, 0.7, 4.2]) this.curve([[17.3, k], [13.5, k + 0.5], [11, k + 1.2]], fine);
         this.curve([[4, -3], [9, -5], [13.5, -4.2], [14, -1.8], [10, -0.8]], fine);
+      } else if (hold === 'pinch') {
+        const wide = clamp(open), finger = [22.5, -0.8 - 8 * wide], thumb = [20.5, 1.6 + 7 * wide], digit = (from, bow, to, widths) => this.limb([from, [(from[0] + to[0]) / 2 + 1, (from[1] + to[1]) / 2 + bow], to], widths, o);
+        digit([7, -1.5], -1.5, [finger[0] - 1.5, finger[1] + 2.6], [5, 4.6, 3.6]);
+        outline([[-1, -5], [5, -6.2], [10, -5.5], [12, -1], [11, 4], [6, 6.6], [-1, 5]]);
+        digit([5, 3.4], 2.6, thumb, [6, 5, 4]); digit([7, -3.4], -2.6, finger, [6, 5, 3.8]);
+        tips.finger = this.where(finger); tips.thumb = this.where(thumb);
       } else {
-        const long = hold === 'point';
-        this.shape(long ? [[-1, -5], [7, -6.5], [13, -5.5], [23, -5], [24.5, -3], [23, -1.4], [14, -1], [14.5, 4], [9, 7], [-1, 5]] : [[-1, -4], [6, -4.5], [9, -8.5], [12, -8], [11, -3], [20, -2.5], [25, -1.2], [25, 1.4], [18, 3.5], [8, 5.5], [-1, 4.5]], o);
+        const long = hold === 'point', way = hold === 'down' ? -1 : 1;
+        outline((long ? [[-1, -5], [7, -6.5], [13, -5.5], [23, -5], [24.5, -3], [23, -1.4], [14, -1], [14.5, 4], [9, 7], [-1, 5]] : [[-1, -4], [6, -4.5], [9, -8.5], [12, -8], [11, -3], [20, -2.5], [25, -1.2], [25, 1.4], [18, 3.5], [8, 5.5], [-1, 4.5]]).map(([a, b]) => [a, b * way]));
         if (long) for (const k of [1, 4]) this.curve([[14, k - 0.5], [11, k], [9.5, k + 0.5]], fine);
-        else for (const k of [-0.2, 1.4]) this.line([24, k], [16, k + 0.8], fine);
+        else for (const k of [-0.2, 1.4]) this.line([24, k * way], [16, (k + 0.8) * way], fine);
       }
     }));
+    return tips;
+  }
+  /**
+   * A round eye with a lid, for an owl, a frog, a fish or a face seen close up. The eyeball never changes shape:
+   * the lid comes down over it. `close` 0 to 1. `lid` is the wash of the head round it, `look: [x, y]` -1 to 1 moves the pupil.
+   */
+  eye(x, y, r, { close = 0, iris, lid, look = [0, 0], w = 1.2, name = 'eye' } = {}) {
+    this.part(name, () => {
+      const c = clamp(close), wet = { shift: [0, 0], loose: 0.1 };
+      this.shape(oval(x, y, r, r), { line: false, wash: iris, washing: wet });
+      this.dot(x + look[0] * r * 0.35, y + look[1] * r * 0.35, r * 0.42);
+      if (c > 0.01) this.part('lid', () => {
+        // Shut, the edge of the lid lies along the bottom of the eye.
+        const side = lerp(-0.98, 0.5, c), mid = lerp(-1, 1, c), a = Math.asin(side), edge = Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1; return [x + u * Math.cos(a) * r, y + r * lerp(mid, side, u * u)]; });
+        const over = Array.from({ length: 11 }, (_, i) => { const k = lerp(a, -Math.PI - a, (i + 1) / 12); return [x + Math.cos(k) * r, y + Math.sin(k) * r]; });
+        this.shape([...edge, ...over], { line: false, smooth: false, wash: lid, washing: wet }); this.curve(edge, { w: w * 1.25, wobble: 0.4 });
+      });
+      // The rim over the lid fades as it shuts, and what is left is the curve of the lashes.
+      const arc = (from, to) => Array.from({ length: 13 }, (_, i) => { const k = lerp(from, to, i / 12); return [x + Math.cos(k) * r, y + Math.sin(k) * r]; });
+      this.curve(arc(Math.PI * 0.93, Math.PI * 2.07), { w: w * lerp(1, 0.6, c), alpha: 1 - 0.8 * c, wobble: 0.4, taper: 0.15 });
+      this.curve(arc(-0.05 * Math.PI, 1.05 * Math.PI), { w: w * lerp(1, 1.2, c), wobble: 0.4, taper: 0.15 });
+    });
   }
 
   // ---- things people hold
@@ -725,7 +756,7 @@ export class Pen {
       holds = () => { carry.draw(bx, by, w, tall); if (grip > 0) this.part('fingers', () => this.line(beyond, [beyond[0] - dir * h * 0.012, beyond[1] + h * 0.05 * grip], { tone, w: 1.45 })); };
     }
     const out = {}, line = { tone, w: 1.45 }, top = -0.31, r = 0.145;
-    const page = (q) => [x + q[0] * h, ground + q[1] * h], results = () => Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)])), outer = this.m;
+    const page = (q) => [x + q[0] * h, ground + q[1] * h], results = () => Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q === 'number' ? q : typeof q[0] === 'number' ? page(q) : q.map(page)])), outer = this.m;
     this.part(name, () => this.at(x, ground, { scale: h }, () => {
       const footAt = (i) => {
         const mine = feetAt ? 1 : feet ? away(feet[i], REST.feet[i], 0.08) : 0;
@@ -748,7 +779,7 @@ export class Pen {
       const leg = (i) => this.part(`leg${i}`, () => {
         const { from, f, knee } = legs[i];
         this.curve([from, knee, f], { ...line, taper: 0.3 });
-        if (!stick) this.line(f, [f[0] + (face || (i ? 1 : -1)) * 0.075, f[1] + 0.004], { ...line, w: 2 });
+        if (!stick) this.line(f, [f[0] + lerp(i ? 1 : -1, dir, side) * 0.075, f[1] + 0.004], { ...line, w: 2 });
       });
       const swing = go ? (walks ? (go.feet[0][0] - go.feet[1][0]) * 1.7 * amount : 0) : walks ? Math.cos(TAU * walk) * 0.5 * dir : 0;
       const arms = [leftAt ? local(leftAt) : left, rightAt ? local(rightAt) : right].map((hand, i) => {
@@ -787,7 +818,7 @@ export class Pen {
         });
       }
       const neck = body([0, top - 0.045]), turn = tip * 0.6 + dir * nod, lx = face * 0.05, night = this.dark && tone === 'ink', dark = hairTone ?? (night ? '#39404d' : tone), ink = night ? '#141820' : tone;
-      out.neck = neck; out.lap = [(hip[0] + out.knees[1][0]) / 2, Math.min(hip[1], out.knees[1][1]) - 0.03]; out.head = [neck[0] + Math.sin(turn) * r, neck[1] - Math.cos(turn) * r]; out.hip = hip;
+      out.neck = neck; out.lap = [(hip[0] + out.knees[1][0]) / 2, Math.min(hip[1], out.knees[1][1]) - 0.03]; out.head = [neck[0] + Math.sin(turn) * r, neck[1] - Math.cos(turn) * r]; out.hip = hip; out.tilt = turn;
       if (holds) callback('holds', holds);
       for (const i of [0, 1]) if (!behind || i !== far) arm(i);
       this.part('head', () => this.at(neck[0], neck[1], { rot: turn }, () => {
