@@ -21,6 +21,7 @@ This is a quick, light pen sketch, not a cartoon or a children's-book illustrati
 - **People are `p.person`, and dogs, cats and foxes are `p.animal`,** or drawn to match them: a small round head about a quarter of the height, dot eyes, a short smile, thin line arms, the whole figure standing. If you need a hat or an apron, add it to that figure. No big heads, noses in profile, eyelashes, shaped hands or busts cut off at the waist.
 - **Animals get the same care and no more:** a clear silhouette, a dot or a short curve for the eye, no human expression.
 - **The line is thin.** 1.8 at most, for the subject only. No heavy black contour round everything.
+- **A close-up is the same sketch, only nearer.** Slim wrists, a cuff as one line, no solid coloured sleeves, hands left the colour of the paper or barely tinted. Thick arms filled with paint look like a cartoon.
 - **Colour is pale and there is little of it.** Washes on light paper stay at or under 2. No bright fills, painted shines or cast shadows. Night scenes need stronger washes for the subject, but the rest stays quiet.
 - **Too polished is a fault too.** Put your drawing beside `from-work.js` and `title.js`. If it looks like it came from another book, simplify it.
 

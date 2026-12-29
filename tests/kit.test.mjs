@@ -229,3 +229,13 @@ test('a heavy load straightens the arm and tips the body away', () => {
 test('sitting down never moves a foot', () => {
   for (const face of [0, 1, -1]) { let first; for (let sit = 0; sit <= 1; sit += 0.1) { let him; run((p) => { him = p.person(100, 150, { h: 80, sit, face }); }); first ??= him.feet; him.feet.forEach((f, i) => assert.ok(Math.hypot(f[0] - first[i][0], f[1] - first[i][1]) < 0.5, `foot ${i} at sit ${sit}, face ${face}`)); } }
 });
+
+test('something carried stays in both hands from the chest to the ground, clear of the feet', () => {
+  for (const face of [1, -1]) for (const size of [[16, 13], [24, 24]]) for (let down = 0; down <= 1.0001; down += 0.1) {
+    let him, box; run((p) => { him = p.person(100, 150, { h: 80, face, carry: { size, down, draw: (x, y) => { box = [x, y]; } } }); }, 0, { wobble: 0, boil: 0 });
+    const [near, far] = face > 0 ? [him.left, him.right] : [him.right, him.left], miss = (q, a, b) => Math.hypot(q[0] - box[0] - face * a, q[1] - box[1] + b);
+    assert.ok(miss(near, -size[0] * 0.4, Math.max(size[1] * 0.5, 9.6)) < 1.2, `near hand off by ${miss(near, -size[0] * 0.4, Math.max(size[1] * 0.5, 9.6))} at ${down}, size ${size}`);
+    assert.ok(miss(far, size[0] * 0.25, size[1]) < 1.2, `far hand off by ${miss(far, size[0] * 0.25, size[1])} at ${down}, size ${size}`);
+    if (down > 0.999) { assert.equal(box[1], 150); assert.ok((box[0] - 100) * face - size[0] / 2 > 0.15 * 80, 'on the toes'); }
+  }
+});

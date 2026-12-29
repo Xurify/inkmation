@@ -693,27 +693,37 @@ export class Pen {
    *   leftAt, rightAt, feetAt: the same as points on the page: a handlebar, a pedal, somebody else's hand
    *            a third number, 0 to 1, is how far the hand has got there from where it was: it swings round the shoulder
    *   load: [left, right], 0 to 1: how heavy what that hand carries is. The arm hangs straight and the body leans away
+   *   carry: { size: [w, h], down, bend, grip, draw: (x, y, w, h) => { ... } }  something big in both hands, side on. `down`: 0 at the chest
+   *            to 1 on the ground. The body bends to it by itself; the hands stay where they took hold. draw gets the middle of its base
    *   astride: () => { ... } draws what is between their legs: a bicycle, a horse
    *   holds: (him) => { ... } draws what is in their arms: over the body, under the near arm
    * Returns where things ended up, on the same page units you called it with: { left, right, head, neck, hip, lap, knees, feet }.
    * Hang what they carry on those points and it stays in the hand.
    */
-  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, leftAt, rightAt, feetAt, load = [0, 0], holds, astride, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
+  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, leftAt, rightAt, feetAt, load = [0, 0], carry, holds, astride, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
     if (hips) { x = hips[0] + face * 0.21 * sit * h; ground = hips[1] + lerp(0.355, seat + 0.025, sit) * h; }
     const local = (q) => [(q[0] - x) / h, (q[1] - ground) / h];
     if (feetAt) feet = feetAt.map(local);
+    const low = clamp(carry?.down ?? 0), bent = clamp(carry?.bend ?? low), grip = clamp(carry?.grip ?? 1);
+    if (carry) { face = face < 0 ? -1 : 1; sit = 0.9 * bent; seat = 0.08; lean += 0.75 * bent - 0.06 * (1 - bent) * grip; }
     const side = Math.min(1, Math.abs(face)), go = walk && typeof walk === 'object' ? walk : null, dir = face < 0 ? -1 : 1, stick = outfit === 'stick', walks = go ? go.going : walk != null, amount = go ? go.far : 1;
     if (go) { walk = go.phase; }
     const down = clamp(sit, -0.2, 1.1);
     // The body is highest when it passes over the foot that is down.
     const apart = go && walks ? Math.abs(go.feet[0][0] - go.feet[1][0]) : 0, bob = go ? (walks ? (go.run ? -0.045 * go.bounce * amount : 0.02 * clamp(apart / 0.3 - 0.3)) : 0) : walks ? -0.018 * (1 - Math.cos(TAU * walk * 2)) / 2 : 0;
     // Sitting down, the hips go back and the body tips forward over the feet, then comes upright on the seat.
-    const hip = [-dir * 0.21 * down * side, lerp(-0.355, -seat - 0.025, down) + bob - lift + (go && walks ? 0.022 * clamp(Math.max(...load)) * amount * go.bounce : 0)];
+    const hip = [-dir * 0.21 * down * side, lerp(-0.355, -seat - 0.025, down) + bob - lift + (go && walks ? 0.032 * clamp(carry ? grip : Math.max(...load)) * amount * go.bounce : 0)];
     const heavy = clamp(Math.max(...load));
     const tip = dir * (lean - 0.07 * heavy * side * (1 - clamp(down)) + (walks ? (go?.run ? 0.16 : 0.035) * amount : 0) + 0.42 * side * Math.sin(Math.PI * clamp(down)));
     const c = Math.cos(tip), s = Math.sin(tip), body = ([px, py]) => [hip[0] + px * c - py * s, hip[1] + px * s + py * c];
     const within = (from, to, most) => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]); return d <= most ? to : [lerp(from[0], to[0], most / d), lerp(from[1], to[1], most / d)]; };
     const elbowAt = (from, to, bend) => { const e = joint(from, to, 0.18, 0.18, 1), m = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; return [m[0] + (e[0] - m[0]) * bend, m[1] + (e[1] - m[1]) * bend]; };
+    if (carry) {
+      // The near hand has the edge nearest the body, the far one the top corner on the other side.
+      const [w, tall] = carry.size, held = 1 - low, bx = x + dir * (h * lerp(0.17, 0.2, low) + w / 2), by = ground + h * held * (-0.36 + (walks ? hip[1] + 0.355 : 0)), near = [bx - dir * w * 0.4, by - Math.max(tall * 0.5, Math.min(tall, 0.12 * h)), grip], beyond = [bx + dir * w * 0.25, by - tall, grip];
+      [leftAt, rightAt] = dir > 0 ? [near, beyond] : [beyond, near];
+      holds = () => { carry.draw(bx, by, w, tall); if (grip > 0) this.part('fingers', () => this.line(beyond, [beyond[0] - dir * h * 0.012, beyond[1] + h * 0.05 * grip], { tone, w: 1.45 })); };
+    }
     const out = {}, line = { tone, w: 1.45 }, top = -0.31, r = 0.145;
     const page = (q) => [x + q[0] * h, ground + q[1] * h], results = () => Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)])), outer = this.m;
     this.part(name, () => this.at(x, ground, { scale: h }, () => {
