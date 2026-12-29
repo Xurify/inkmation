@@ -9,9 +9,11 @@ const out = {};
 for (const [name, steps] of Object.entries(HOLDS)) out[name] = steps.map((s) => {
   const { at, J, ...t } = trace(s, s), more = {};
   if (name === 'pinch') Object.assign(more, { finger: at(pad(J, 8)), thumb: at(pad(J, 3)) });
-  if (name === 'flat') more.palm = at(ap(J[10], [0.004, -0.02, -0.092]));
+  if (name === 'flat') more.palm = at(ap(J[10], [0.004, -0.02, -0.086]));
   if (name === 'clasp') more.rim = [7, 12, 17, 22].map((j) => at(ap(J[j], [0, -0.004, 0]))[0]);
-  return { ...t, ...more };
+  // The two arm lines always come first, so a hold that opens draws the same strokes in the same order at every step.
+  const lines = [...t.wrist.map((i) => t.lines[i]), ...t.lines.filter((_, i) => !t.wrist.includes(i))];
+  return { ...t, lines, wrist: [0, 1], ...more };
 });
 const flat = JSON.stringify(out).replace(/(\d)\.(\d)0(?=[,\]])/g, '$1.$2').replace(/"(\w+)":/g, '$1:');
 fs.writeFileSync(new URL('../../skills/inkmation/assets/lib/inkhands.js', import.meta.url), `// inkhands.js: hands as pen strokes. Made by tools/hands/build.mjs: do not edit by hand.

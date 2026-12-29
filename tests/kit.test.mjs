@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as kit from '../skills/inkmation/assets/lib/inkkit.js';
+import { HANDS } from '../skills/inkmation/assets/lib/inkhands.js';
 import { glyph } from '../skills/inkmation/assets/lib/inkfont.js';
 import { motionCheck } from '../skills/inkmation/scripts/motion.mjs';
 import { createStage } from '../skills/inkmation/assets/lib/inkstage.js';
@@ -290,6 +291,10 @@ test('an arm runs into the hand in one stroke on both sides, whichever way it is
   }
 });
 
+test('each fingertip of a clasp is one closed outline, with no loose end inside it', () => {
+  const gaps = (hands) => hands.clasp[0].front.slice(1).map(({ lines: [l, ...more] }) => more.length ? Infinity : Math.hypot(l[0][0] - l.at(-1)[0], l[0][1] - l.at(-1)[1]));
+  assert.equal(gaps(HANDS).length, 4); assert.ok(Math.max(...gaps(HANDS)) < 0.1, `${gaps(HANDS)}`);
+});
 test('the fingertips of a clasp come round the far edge, wherever that is', () => {
   for (const width of [50, 60, 80]) {
     const size = 88, k = size / 22, edge = 20 + 8 * k + width, out = run((p) => p.hand(20, 90, { hold: 'clasp', size, width, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 });
