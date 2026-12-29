@@ -22,7 +22,7 @@ export function motionCheck(mod, overrides = {}) {
     for (const [key, s] of c) {
       const p = b?.get(key), q = d?.get(key);
       if (!p) { if (on(s) && !s.drawing && !twin(b, s.c, s.long, 8 * k)) fresh[0] += s.long; continue; }
-      if (!q || !(on(s) || on(p) || on(q)) || p.drawing || q.drawing) continue;
+      if (!q || !on(s) || !on(p) || !on(q) || p.drawing || q.drawing) continue;
       const change = Math.hypot(q.c[0] - 2 * s.c[0] + p.c[0], q.c[1] - 2 * s.c[1] + p.c[1]) / k;
       if (change > 6 && !(twin(d, [2 * s.c[0] - p.c[0], 2 * s.c[1] - p.c[1]], s.long, 3) || twin(b, [2 * s.c[0] - q.c[0], 2 * s.c[1] - q.c[1]], s.long, 3))) { jumps.push({ f, key, change }); often.set(key, (often.get(key) ?? 0) + 1); }
     }

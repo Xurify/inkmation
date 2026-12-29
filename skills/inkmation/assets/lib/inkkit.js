@@ -152,9 +152,9 @@ export function leap(t, { from, to, start = 0, up = 14, ready = 0.45, fly, land 
 /**
  * Scenery that goes past: where each repeat is when it has all moved `travel` to the left. `i` says which of the
  * `kinds` to draw, so trees need not be twins. A loop closes when it travels a whole number of gap x kinds.
- *   for (const { x, i } of kit.tiles(speed * t, 80, { kinds: 3 })) p.part(`tree${i}`, () => ...at x...);
+ *   for (const { x, i } of kit.tiles(speed * t, 80, { kinds: 3 })) p.part(`tree${i}`, () => ...at x..., { twins: true });
  */
-export function tiles(travel, gap, { kinds = 1, from = -60, to = 380 } = {}) {
+export function tiles(travel, gap, { kinds = 1, from = -160, to = 480 } = {}) {
   const list = [];
   for (let k = Math.ceil((from + travel) / gap); k * gap - travel <= to; k++) list.push({ x: k * gap - travel, i: ((k % kinds) + kinds) % kinds });
   return list;
@@ -239,9 +239,10 @@ export class Pen {
   // part it is in and its place in that part. Put anything that comes and goes in a part of its own.
   #seed() { return hash(`${this.scope}:${this.count++}`); }
 
-  /** Draw a named part. A stroke added or hidden inside it does not disturb the lines of any other part. */
-  part(name, fn) {
-    const { scope, count } = this, key = `${scope}/${name}`, n = this.used.get(key) ?? 0;
+  /** Draw a named part. A stroke added or hidden inside it does not disturb the lines of any other part.
+   *  Two parts with one name come out a little different. `twins: true` makes them the same, for scenery that scrolls. */
+  part(name, fn, { twins = false } = {}) {
+    const { scope, count } = this, key = `${scope}/${name}`, n = twins ? 0 : this.used.get(key) ?? 0;
     this.used.set(key, n + 1);
     this.scope = n ? `${key}#${n}` : key; this.count = 0;
     try { return fn(this); } finally { this.scope = scope; this.count = count; }
@@ -424,6 +425,21 @@ export class Pen {
         this.#nib(this.#hand(line, h, { wobble: 0.6 }), h, { tone, w, alpha });
       }
     }
+  }
+
+  /**
+   * Rain across the whole page. Every drop falls at its own steady speed, and a loop of `seconds` closes.
+   *   dry: [x0, x1, y] keeps it out from under a roof or an umbrella that spans x0 to x1 at height y
+   */
+  rain(t, seconds, { count = 55, slant = 0.18, length = 9, dry, tone = 'graphite', w = 0.9, seed = 7 } = {}) {
+    const [W, H] = this.view, tall = H + 40, r = rng(seed);
+    this.part('rain', () => {
+      for (let i = 0; i < count; i++) {
+        const x0 = r() * (W + 60) - 10, y0 = r() * tall, near = 0.7 + 0.6 * r(), y = (y0 + Math.max(1, Math.round(1.5 * near * seconds)) * tall * t / seconds) % tall - 20, x = x0 - (y - H / 2) * slant, L = length * near;
+        if (dry && x > dry[0] - L * slant && x < dry[1] && y > dry[2] - L) continue;
+        this.part(`drop${i}`, () => this.line([x, y], [x - L * slant, y + L], { tone, w: w * near, wobble: 0.2 }));
+      }
+    });
   }
 
   // ---- signs and words
@@ -621,8 +637,8 @@ export class Pen {
         const nx = Math.sin(a), ny = -Math.cos(a), t = 0.115;
         this.shape([[base[0] + nx * 0.17, base[1] + ny * 0.17], [skull[0] + nx * t, skull[1] + ny * t], [skull[0] - nx * t, skull[1] - ny * t], [base[0] - nx * 0.15, base[1] - ny * 0.15]], { ...paint, line: false, washing: { ...paint.washing, shift: [0, 0], loose: 0.1 } });
         this.curve([[base[0] + nx * 0.17 - 0.04, base[1] + ny * 0.17], [skull[0] + nx * t, skull[1] + ny * t]], line); this.curve([[base[0] - nx * 0.15, base[1] - ny * 0.15], [skull[0] - nx * t, skull[1] - ny * t]], line);
-        const m = near(base, skull, 0.55); out.collar = [m[0] - nx * 0.13, m[1] - ny * 0.13];
-        if (collar) this.line([m[0] + nx * 0.15, m[1] + ny * 0.15], out.collar, { tone: collar, w: 2.4 });
+        const m = near(base, skull, 0.55); out.collar = [m[0] + nx * 0.15, m[1] + ny * 0.15];
+        if (collar) this.line(out.collar, [m[0] - nx * 0.13, m[1] - ny * 0.13], { tone: collar, w: 2.4 });
       });
       this.part('head', () => this.at(skull[0], skull[1], { rot: nod - tilt * 0.6 + 0.08 }, () => {
         const q = S.head, z = S.snout, ink = this.dark ? '#141820' : tone, ear = (dx, back) => (kind === 'dog'
@@ -663,10 +679,11 @@ export class Pen {
    *   hips: [x, y] on the page to sit them on: a lap, a saddle, a bed. It replaces x and ground.
    *   lean: the body forward (+) or back (-), in radians        nod: the head down (+) or up (-)
    *   feet: [[x, y], [x, y]] to put them somewhere yourself     lift: the whole body off the ground
+   *   holds: (him) => { ... } draws what is in their arms: over the body, under the near arm
    * Returns where things ended up, on the same page units you called it with: { left, right, head, neck, hip, lap, knees, feet }.
    * Hang what they carry on those points and it stays in the hand.
    */
-  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
+  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, holds, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
     if (hips) { x = hips[0] + face * 0.21 * sit * h; ground = hips[1] + lerp(0.3, seat + 0.025, sit) * h; }
     const side = Math.min(1, Math.abs(face)), go = walk && typeof walk === 'object' ? walk : null, dir = face < 0 ? -1 : 1, stick = outfit === 'stick', walks = go ? go.going : walk != null, amount = go ? go.far : 1;
     if (go) { if (walks) feet ??= go.feet; walk = go.phase; }
@@ -680,6 +697,7 @@ export class Pen {
     const within = (from, to, most) => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]); return d <= most ? to : [lerp(from[0], to[0], most / d), lerp(from[1], to[1], most / d)]; };
     const elbowAt = (from, to, bend) => { const e = joint(from, to, 0.18, 0.18, 1), m = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; return [m[0] + (e[0] - m[0]) * bend, m[1] + (e[1] - m[1]) * bend]; };
     const out = {}, line = { tone, w: 1.45 }, top = -0.365, r = 0.145;
+    const page = (q) => [x + q[0] * h, ground + q[1] * h], results = () => Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)])), outer = this.m;
     this.part(name, () => this.at(x, ground, { scale: h }, () => {
       const footAt = (i) => {
         if (feet) return feet[i];
@@ -731,9 +749,10 @@ export class Pen {
           if (outfit === 'coat') this.line(body([face * 0.05, top + 0.05]), body([face * 0.06, 0.02]), { tone: 'graphite', w: 0.8 });
         });
       }
-      for (const i of [0, 1]) if (!behind || i !== far) arm(i);
       const neck = body([0, top - 0.045]), turn = tip * 0.6 + dir * nod, lx = face * 0.05, dark = hairTone ?? tone;
       out.neck = neck; out.lap = [(hip[0] + out.knees[1][0]) / 2, Math.min(hip[1], out.knees[1][1]) - 0.03]; out.head = [neck[0] + Math.sin(turn) * r, neck[1] - Math.cos(turn) * r]; out.hip = hip;
+      if (holds) { const m = this.m; this.m = outer; try { this.part('holds', () => holds(results())); } finally { this.m = m; } }
+      for (const i of [0, 1]) if (!behind || i !== far) arm(i);
       this.part('head', () => this.at(neck[0], neck[1], { rot: turn }, () => {
         const cy = -r;
         if (hair === 'bun') this.blot(oval(-face * 0.08, cy - r * 1.2, 0.058, 0.052), { tone: dark });
@@ -750,8 +769,7 @@ export class Pen {
         if (mouth === 'open') this.blot(oval(lx, cy + 0.075, 0.026, 0.03), { tone, wobble: 0.3 }); });
       }));
     }));
-    const page = (q) => [x + q[0] * h, ground + q[1] * h];
-    return Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)]));
+    return results();
   }
 }
 /** How far an animal of size h goes in one walking cycle, with no sliding feet. */

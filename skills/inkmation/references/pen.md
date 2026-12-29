@@ -55,14 +55,14 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 - `walk`: a `kit.stroll(...)` to go somewhere, or a phase to walk on the spot: see motion.md.
 - `name`: give each person their own.
 
-**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
+**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. **In their arms:** `holds: (him) => { ... }` draws a child, a cat or a parcel over the body and under the near arm, so the arm goes round it. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
 
 ## Animals
 
 `p.animal(x, ground, { kind, h })` is a dog, a cat or a fox side on. `h` is the height of its back. Use it before you draw one yourself: four legs that walk are hard.
 
 - `walk`: as for a person, with `legs: 4` in the stroll. `sit`, `crouch`, `lie`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `stripes: true` for a tabby. `collar: 'mark'`.
-- It returns `head`, `nose`, `collar`, `back`, `tail` and `feet`. A lead is a curve from `her.right` to `dog.collar` with a point in the middle that hangs lower.
+- It returns `head`, `nose`, `collar`, `back`, `tail` and `feet`. `collar` is at the back of the neck. A lead is a curve from `her.right` to `dog.collar` with a point in the middle that hangs lower.
 - Next to somebody of height 60: a dog 24 to 30, a cat 16, a fox 20.
 
 ## Limbs and hands
