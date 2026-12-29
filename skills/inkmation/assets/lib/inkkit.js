@@ -722,7 +722,7 @@ export class Pen {
         if (feet && (mine === 1 || !walks)) return feet[i];
         if (go && walks) return feet ? [lerp(go.feet[i][0], feet[i][0], mine), lerp(go.feet[i][1], feet[i][1], mine)] : go.feet[i];
         const flat = (i ? 0.075 : -0.075) * (stick ? 1.7 : 1);
-        if (!walks) return [lerp(flat, face ? dir * (i ? 0.055 : -0.02) : flat, clamp(down)), -lift];
+        if (!walks) return [flat, -lift];
         const u = (((walk + i * 0.5) % 1) + 1) % 1;
         // Over the ground the foot starts and lands at rest, so in the body's eyes it leaves at the speed of the ground.
         const v = u * 2 - 1;

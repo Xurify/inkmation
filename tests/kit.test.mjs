@@ -225,3 +225,7 @@ test('a heavy load straightens the arm and tips the body away', () => {
   const line = heavy.arm.find((l) => Math.hypot(l.at(-1)[0] - heavy.him.right[0], l.at(-1)[1] - heavy.him.right[1]) < 0.5), [a, z] = [line[0], line.at(-1)];
   for (const q of line) assert.ok(Math.abs((z[0] - a[0]) * (q[1] - a[1]) - (z[1] - a[1]) * (q[0] - a[0])) / Math.hypot(z[0] - a[0], z[1] - a[1]) < 2, 'the arm bows');
 });
+
+test('sitting down never moves a foot', () => {
+  for (const face of [0, 1, -1]) { let first; for (let sit = 0; sit <= 1; sit += 0.1) { let him; run((p) => { him = p.person(100, 150, { h: 80, sit, face }); }); first ??= him.feet; him.feet.forEach((f, i) => assert.ok(Math.hypot(f[0] - first[i][0], f[1] - first[i][1]) < 0.5, `foot ${i} at sit ${sit}, face ${face}`)); } }
+});

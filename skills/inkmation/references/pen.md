@@ -71,7 +71,7 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 
 ## Limbs and hands
 
-- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.joint(from, to, a, b, side)` finds an elbow or a knee: `side` 1 bends it clockwise from the straight line, -1 the other way.
+- `p.limb(points, widths, { wash })`: an arm, a sleeve, a tail or a neck, through the points, with a width for each. Its start has no line across it, so it grows out of the body it is drawn on. `kit.ribbon(points, widths)` gives its two edges, `{ a, b }`; a bend tighter than the width pinches, so use more points or a thinner width there. `kit.joint(from, to, a, b, side)` finds an elbow or a knee: `side` 1 bends it clockwise from the straight line, -1 the other way.
 - `p.hand(x, y, { hold, size, rot, flip, wash })`: a hand seen close up, its wrist at (x, y), pointing right until you turn it. `hold`: `grip`, `flat` (palm up), `point`. The middle of a grip is 0.5 of `size` from the wrist: put that on the handle, and draw the handle first. Only for close-ups: somebody drawn whole has arms that end in a line.
 
 ## Books
