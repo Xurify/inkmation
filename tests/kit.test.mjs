@@ -245,8 +245,8 @@ test('an eye closes with a lid and a hand opens at its fingers: nothing solid is
   const ring = (c) => eye(c).filter((i) => i.line).at(-1).line.pts; assert.deepEqual(ring(0), ring(1)); assert.deepEqual(ring(0), ring(0.5));
   const lid = (c) => Math.max(...eye(c).filter((i) => i.line).at(-3).line.pts.map((q) => q[1])); assert.ok(lid(0.2) < lid(0.5) && lid(0.5) < lid(1) && lid(1) < 60.5);
   let tips; const gap = (open) => { run((p) => { tips = p.hand(50, 50, { hold: 'pinch', open }); }, 0, calm); return Math.hypot(tips.finger[0] - tips.thumb[0], tips.finger[1] - tips.thumb[1]); };
-  assert.ok(gap(0) < 4 && gap(1) > 14);
-  const palm = (open) => run((p) => p.hand(50, 50, { hold: 'pinch', open }), 0, calm).filter((i) => i.line).map((i) => i.line.pts).filter((l) => Math.hypot(l[0][0] - 49, l[0][1] - 45) < 0.5); assert.equal(palm(0).length, 1); assert.deepEqual(palm(0), palm(1));
+  const gaps = Array.from({ length: 21 }, (_, i) => gap(i / 20)); assert.ok(gaps[0] < 1 && gaps[20] > 6);
+  gaps.forEach((g, i) => assert.ok(!i || (g >= gaps[i - 1] - 0.05 && g - gaps[i - 1] < 1.3), `the pinch jumps at ${i / 20}`));
 });
 
 test('somebody turning to face us does not flick a foot round', () => {
@@ -273,9 +273,28 @@ test('an arm can go in front of the face', () => {
 });
 
 test('what a hand holds lies between its back and its fingers, and stays where it was drawn', () => {
-  for (const hold of ['grip', 'clasp', 'pinch']) for (const flip of [false, true]) {
+  for (const hold of ['grip', 'clasp', 'pinch', 'flat']) for (const flip of [false, true]) {
     const out = run((p) => p.hand(100, 60, { hold, flip, size: 40, rot: 0.3, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 }), at = out.findIndex((i) => i.tone === 'red');
-    assert.ok(at > 0 && out.slice(0, at).some((i) => i.line) && out.slice(at + 1).filter((i) => i.line).length >= 2, hold);
+    assert.ok(at > 0 && out.slice(0, at).some((i) => i.line) && out.slice(at + 1).some((i) => i.line), hold);
     assert.ok(Math.hypot(out[at].line.pts[0][0] - 10, out[at].line.pts[0][1] - 10) < 1.5);
   }
+});
+
+test('an arm runs into the hand in one stroke on both sides, whichever way it is turned', () => {
+  const calm = { wobble: 0, boil: 0 };
+  for (const hold of ['grip', 'clasp', 'pinch', 'down', 'flat', 'point']) for (const [flip, rot, end] of [[false, 0, [0, 60]], [true, 0, [200, 60]], [false, 0.5, [20, 10]]]) {
+    const lines = run((p) => p.hand(100, 60, { hold, flip, rot, size: 44, arm: [end] }), 0, calm).filter((i) => i.line).map((i) => i.line.pts);
+    const through = lines.filter((l) => Math.hypot(l[0][0] - end[0], l[0][1] - end[1]) < 16 && Math.hypot(l.at(-1)[0] - end[0], l.at(-1)[1] - end[1]) > 85);
+    assert.equal(through.length, 2, `${hold} ${flip} ${rot}: ${through.length}`);
+    for (const l of through) l.forEach((q, i) => { if (i > 1) { const a = l[i - 2], b = l[i - 1], u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - b[0], q[1] - b[1]], n = Math.hypot(...u) * Math.hypot(...v); if (n > 0.5 && Math.hypot(q[0] - 100, q[1] - 60) < 12) assert.ok((u[0] * v[0] + u[1] * v[1]) / n > 0.5, `${hold}: a kink at the wrist`); } });
+  }
+});
+
+test('the fingertips of a clasp come round the far edge, wherever that is', () => {
+  for (const width of [50, 60, 80]) {
+    const size = 88, k = size / 22, edge = 20 + 8 * k + width, out = run((p) => p.hand(20, 90, { hold: 'clasp', size, width, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 });
+    const at = out.findIndex((i) => i.tone === 'red'), tips = out.slice(at + 1).filter((i) => i.line).map((i) => i.line.pts.map((q) => q[0])).filter((x) => Math.max(...x) > edge && Math.min(...x) < edge);
+    assert.ok(tips.length >= 4, `${tips.length} of 4 fingers at width ${width}`);
+  }
+  assert.throws(() => run((p) => p.hand(0, 0, { hold: 'fist' })), /hold is one of/);
 });

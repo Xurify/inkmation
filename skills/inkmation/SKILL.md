@@ -31,6 +31,7 @@ This is a quick, light pen sketch, not a cartoon or a children's-book illustrati
 | --- | --- |
 | `assets/lib/inkkit.js` | The `Pen`, shapes, timing helpers, papers and inks |
 | `assets/lib/inkfont.js` | Single-line letters: A to Z, a to z, digits, punctuation, accents (Slovak, Czech, Estonian, German, French, Spanish and more) |
+| `assets/lib/inkhands.js` | The strokes `p.hand` draws from, traced from a real hand model by `tools/hands` in the repo. Do not edit |
 | `assets/lib/inksurface.js`, `inkstage.js` | Canvas and SVG output, and the stage the page and the renderer share |
 | `assets/stage/` | `stage.js` (`mountInk` for a web page) and `index.html` (a viewer) |
 | `assets/scenes/` | `starter.js` (copy this), `from-work.js` (explains one idea), `title.js` (handwriting and a person), `cat-window.js` and `lighthouse.js` (full loops) |
