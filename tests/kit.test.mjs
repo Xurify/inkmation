@@ -58,6 +58,30 @@ test('an elbow hangs below a hand held out, and points outward when the hand han
   const l = arm([0.16, -0.36]), mid = l[l.length >> 1]; assert.ok(mid[0] > (l[0][0] + l.at(-1)[0]) / 2 + 2, 'hanging');
 });
 
+test('keys: reaches each pose on time, keeps what is left out, holds, and swings a hand round its shoulder', () => {
+  const list = [[0, { x: 10, right: [0.085, -0.28] }], [1, { x: 50 }], [2, { x: 50 }], [3, { sit: 1, right: [0.435, -0.63] }, 'out']], at = (t) => kit.keys(t, list);
+  assert.equal(at(-1).x, 10); assert.equal(at(1).x, 50); assert.equal(at(1.5).x, 50); assert.equal(at(1).sit, 0, 'starts from rest'); assert.equal(at(9).sit, 1); assert.equal(at(9).x, 50);
+  const mid = at(2.3).right; assert.ok(Math.abs(Math.hypot(mid[0] - 0.085, mid[1] + 0.63) - 0.35) < 0.001, 'the arm keeps its length');
+});
+
+test('sitting down leaves the feet where they are and lands on the chair', () => {
+  const at = (sit) => { let him; run((p) => { him = p.person(100, 150, { h: 100, face: 1, sit }); }); return him; };
+  const [up, half, down] = [0, 0.5, 1].map(at);
+  for (const him of [half, down]) for (const f of him.feet) assert.ok(Math.abs(f[1] - 150) < 0.01);
+  assert.ok(Math.abs(half.feet[1][0] - down.feet[1][0]) < 2);
+  assert.ok(down.hip[1] > 126 && down.hip[1] < 133, String(down.hip)); assert.ok(down.hip[0] < up.hip[0] - 10);
+});
+
+test('a hand out of reach stops at arm\'s length, and the answer says where', () => {
+  let him; run((p) => { him = p.person(100, 150, { h: 100, right: [2, -0.63] }); }); assert.ok(Math.abs(him.right[0] - 144.5) < 1.5, String(him.right));
+});
+
+test('animals: a paw on the ground stays put while the body walks over it', () => {
+  const paw = (phase) => { let dog; run((p) => { dog = p.animal(100 + phase * kit.pace(30), 150, { h: 30, walk: phase }); }); return dog.feet[0]; };
+  const xs = [0.05, 0.2, 0.35, 0.5].map((u) => paw(u)[0]); assert.ok(Math.max(...xs) - Math.min(...xs) < 0.01, xs.join(' '));
+  assert.throws(() => run((p) => p.animal(0, 0, { kind: 'cow' })), /no kind called "cow"/);
+});
+
 test('a blot hides the line under it', () => { const out = run((p) => p.blot(kit.oval(50, 50, 9, 9))); assert.ok(out[0].cut && out[1].tone === 'ink'); });
 
 test('an open book turns its pages to the reader, and hides them from us', () => {
@@ -89,7 +113,7 @@ test('the letters cover the languages the skill promises, and say so when they d
 
 test('a clip that ends holds its last pose and goes on boiling; a loop starts again', () => {
   const play = (loop) => {
-    const seen = [], mod = { meta: { seconds: 1, loop }, draw: (p, t, { frame }) => { seen.push(frame); p.line([0, 0], [50, 0]); } };
+    const seen = [], mod = { meta: { seconds: 1, loop, fps: 12 }, draw: (p, t, { frame }) => { seen.push(frame); p.line([0, 0], [50, 0]); } };
     const stage = createStage(mod, { svg: {} }); stage.shoot(0); const drew = Array.from({ length: 36 }, () => stage.step(1 / 12));
     return { seen, after: drew.slice(14, 36).filter(Boolean).length };
   };

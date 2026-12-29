@@ -9,7 +9,7 @@ Four things together make a drawing look drawn. Lose one and it turns back into 
 
 1. **A line with a hand in it.** It swells and thins, misses the corner a little, and tapers off where the pen lifts.
 2. **Paint that does its own thing.** Washes sit slightly off the outline, pool at their edge and let the paper through.
-3. **Drawn time.** Twelve poses a second, each held long enough to see, with the boil running underneath.
+3. **Clean time.** A few clear poses with holds between them, and a calm boil running underneath.
 4. **Blank paper.** A drawing is mostly what you left out.
 
 The kit does 1 to 3. Your job is what to draw, what it means, and what to leave out.
@@ -18,7 +18,7 @@ The kit does 1 to 3. Your job is what to draw, what it means, and what to leave 
 
 This is a quick, light pen sketch, not a cartoon or a children's-book illustration. Drawings made on different days have to look like one set. Unless the user asks for another look:
 
-- **People are `p.person`,** or drawn to match it: a small round head about a quarter of the height, dot eyes, a short smile, thin line arms, the whole figure standing. If you need a hat or an apron, add it to that figure. No big heads, noses in profile, eyelashes, shaped hands or busts cut off at the waist.
+- **People are `p.person`, and dogs, cats and foxes are `p.animal`,** or drawn to match them: a small round head about a quarter of the height, dot eyes, a short smile, thin line arms, the whole figure standing. If you need a hat or an apron, add it to that figure. No big heads, noses in profile, eyelashes, shaped hands or busts cut off at the waist.
 - **Animals get the same care and no more:** a clear silhouette, a dot or a short curve for the eye, no human expression.
 - **The line is thin.** 1.8 at most, for the subject only. No heavy black contour round everything.
 - **Colour is pale and there is little of it.** Washes on light paper stay at or under 2. No bright fills, painted shines or cast shadows. Night scenes need stronger washes for the subject, but the rest stays quiet.
@@ -128,4 +128,5 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 - [ ] Words are spelled right, accents too, with clear space round them.
 - [ ] Faces read at the delivered size, and look where the person is going.
 - [ ] Movement has poses that hold. If everything sways, make most of it stop.
+- [ ] `--sheet 12`: you can tell the story from the poses alone, feet that are down do not slide, and nothing that is held leaves the hand.
 - [ ] A loop passes `--loopcheck`. A clip that ends holds its last pose for a second or more.

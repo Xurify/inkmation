@@ -115,6 +115,39 @@ export function hop(t, seconds = 1, height = 20) {
   return { y: 0, s: 1 };
 }
 
+// Where the shoulders are on a standing figure, and what a pose is when nothing is asked of it.
+const SHOULDER = { left: [-0.085, -0.63], right: [0.085, -0.63] };
+export const REST = { sit: 0, lean: 0, nod: 0, left: [-0.17, -0.36], right: [0.17, -0.36] };
+const mix = (name, a, b, u) => {
+  if (typeof a === 'number' && typeof b === 'number') return lerp(a, b, u);
+  if (!Array.isArray(a) || !Array.isArray(b)) return u < 1 ? a : b;
+  const s = SHOULDER[name];
+  if (!s) return a.map((v, i) => mix('', v, b[i], u));
+  // A hand swings round its shoulder. In a straight line it looks pushed along a rail.
+  const [p, q] = [a, b].map(([x, y]) => [Math.atan2(y - s[1], x - s[0]), Math.hypot(x - s[0], y - s[1])]);
+  let turn = q[0] - p[0]; turn -= TAU * Math.round(turn / TAU);
+  const angle = p[0] + turn * u, far = lerp(p[1], q[1], u);
+  return [s[0] + Math.cos(angle) * far, s[1] + Math.sin(angle) * far];
+};
+/**
+ * Move between poses. Each key is [time, what changes, ease]: the pose is reached AT that time, and anything left
+ * out stays as it was. Give the same pose twice to hold it. Works on numbers, points and lists of points.
+ *   const pose = kit.keys(t, [[0, { x: 60 }], [1, { x: 150 }], [1.2, { lean: -0.06 }], [1.6, { sit: 1, lean: 0 }, 'back']]);
+ */
+export function keys(t, list) {
+  let pose = {};
+  // Something that first turns up in a later key starts from rest, not from nowhere.
+  for (const [, change] of list) for (const k of Object.keys(change)) if (!(k in pose)) pose[k] = REST[k] ?? change[k];
+  let from = list[0][0];
+  for (const [time, change, how = 'inOut'] of list) {
+    const e = typeof how === 'function' ? how : ease[how], u = time <= from ? (t >= time ? 1 : 0) : span(t, from, time);
+    if (u > 0) { const next = { ...pose }; for (const k of Object.keys(change)) next[k] = u === 1 ? change[k] : mix(k, pose[k], change[k], e(u)); pose = next; }
+    if (u < 1) break;
+    from = time;
+  }
+  return pose;
+}
+
 // ---------------------------------------------------------------- colour
 
 const DAY = { ink: '#1b1d22', graphite: '#4a4d54', soft: '#85878c', mark: '#0d6764', red: '#b23a2e', ochre: '#dba850', rose: '#d48472', sage: '#86a873', sky: '#769fc4', plum: '#93789f', grey: '#a3a29c' };
@@ -431,62 +464,185 @@ export class Pen {
   // ---- people
 
   /**
-   * Somebody standing on (x, ground). Everything is measured from their height.
-   *   outfit: 'stick' | 'coat' | 'dress'      hair: 'short' | 'bun' | 'long' | 'none'
-   *   face: 1 looks right, -1 left, 0 at you  walk: phase of the step cycle, 0..1 (move them stride(h) per cycle)
-   *   left, right: where that hand is, measured from their feet in heights, e.g. [0.4, -0.8]
+   * A four-legged animal side on, standing over (x, ground). `h` is the height of its back.
+   *   kind: 'dog' | 'cat' | 'fox'   face: 1 right, -1 left   wash: its coat, `mark`: a paler or darker patch colour
+   *   walk: phase of the step cycle (move it pace(h) per cycle)      sit: 0 to 1   crouch: 0 to 1, low and ready
+   *   leap: 0 to 1, stretched out as in a jump   tilt: the whole body, nose up (+), in radians
+   *   nod: the head down (+) or up (-)   tail: -1 low to 1 high   sleep: eyes shut   collar: a colour
+   * Returns { head, nose, collar, back, tail, feet } in page units: tie a lead to `collar`.
    */
-  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', face = 0, walk = null, left, right, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
-    const dir = face < 0 ? -1 : 1, bob = walk == null ? 0 : -0.018 * (1 - Math.cos(TAU * walk * 2)) / 2;
-    this.part(name, () => this.at(x, ground, { scale: h }, () => {
-      const stick = outfit === 'stick', hip = [0, -0.3 + bob], hem = outfit === 'dress' ? -0.2 : -0.26, sh = -0.665 + bob;
-      const line = { tone, w: 1.45 };
+  animal(x, ground, { h = 34, kind = 'dog', face = 1, wash = 'ochre', mark, walk = null, sit = 0, crouch = 0, leap = 0, tilt = 0, nod = 0, tail = 0.4, sleep = false, collar, tone = 'ink', name = kind } = {}) {
+    const S = { dog: { neck: 0.34, head: 0.25, snout: 0.27, leg: 0.52, bush: 0.05, long: 0.62 }, cat: { neck: 0.17, head: 0.28, snout: 0.02, leg: 0.46, bush: 0.045, long: 0.6 }, fox: { neck: 0.24, head: 0.24, snout: 0.27, leg: 0.42, bush: 0.13, long: 0.62 } }[kind];
+    if (!S) throw new Error(`p.animal: no kind called "${kind}". Use dog, cat or fox.`);
+    const d = face < 0 ? -1 : 1, down = clamp(sit), low = clamp(crouch), far = clamp(leap), thin = clamp(h / 42, 0.72, 1.1), line = { tone, w: 1.35 * thin }, out = {}, walks = walk != null, L = S.long;
+    const breath = walks ? 0.012 * Math.sin(TAU * walk * 2) : 0;
+    // The two ends of the back. Sitting drops the hips under the chest; crouching drops both.
+    const raw = { hip: [lerp(-L * 0.62, -L * 0.4, down) - 0.06 * far, lerp(lerp(-0.82, -0.36, down), -0.56, low * (1 - down)) + breath], chest: [lerp(L * 0.5, L * 0.3, down) + 0.08 * far, lerp(lerp(-0.84, -0.92, down), -0.44, low) - breath] };
+    const c = Math.cos(-tilt), s = Math.sin(-tilt), spin = ([px, py]) => { const qy = py + 0.7; return [px * c - qy * s, px * s + qy * c - 0.7]; };
+    const hip = spin(raw.hip), chest = spin(raw.chest), len = S.leg * 0.56;
+    const near = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+    this.part(name, () => this.at(x, ground, { sx: h * d, sy: h }, () => {
+      // Feet: a walk moves the four in turn, back then front on each side, and three are always down.
       const foot = (i) => {
-        if (walk == null) return [(i ? 0.075 : -0.075) * (stick ? 1.7 : 1), 0];
+        const front = i > 1, home = [(front ? raw.chest[0] : raw.hip[0]) + (i % 2 ? 0.07 : -0.05), 0];
+        if (walks) { const u = (((walk + [0, 0.5, 0.25, 0.75][i]) % 1) + 1) % 1, reach = 0.27; return u < 0.6 ? [home[0] + lerp(reach, -reach, u / 0.6), 0] : [home[0] + lerp(-reach, reach, ease.inOut((u - 0.6) / 0.4)), -0.13 * Math.sin(Math.PI * (u - 0.6) / 0.4)]; }
+        if (!front && down) home[0] = lerp(home[0], raw.hip[0] + 0.3, down);
+        const stretch = spin([home[0] + (front ? 0.42 : -0.42), front ? -0.52 : -0.3]);
+        return near(home, stretch, far);
+      };
+      out.feet = [];
+      const leg = (i) => this.part(`leg${i}`, () => {
+        const front = i > 1, from = front ? [chest[0] - 0.06, chest[1] + 0.2] : [hip[0] + 0.05, hip[1] + 0.16];
+        const f = foot(i), dist = Math.hypot(f[0] - from[0], f[1] - from[1]), seg = Math.max(lerp(len, 0.17, low), dist / (walks && front ? 1.9 : 1.98));
+        out.feet[i] = f;
+        const knee = joint(from, f, seg, seg, front ? 1 : -1), wide = 0.062;
+        // A leg is a shape, not a line: wide at the body and narrow at the paw.
+        this.shape([[from[0] - wide * 1.5, from[1]], [knee[0] - wide, knee[1]], [f[0] - wide * 0.8, f[1] - 0.02], [f[0] + 0.12, f[1]], [f[0] + 0.1, f[1] - 0.06], [f[0] + wide * 0.8, f[1] - 0.09], [knee[0] + wide, knee[1]], [from[0] + wide * 1.7, from[1]]], { ...line, w: 1.15 * thin, wash: i % 2 ? 'grey' : wash, washing: { strength: 1.2, loose: 0.3, shift: [0.4, 0.4] }, wobble: 0.4 });
+      });
+      const paint = { ...line, wash, washing: { strength: this.dark ? 2.4 : 1.3, loose: 0.5, shift: [0.6, 0.6] }, wobble: 0.5 };
+      if (down < 0.6) leg(1);
+      leg(3);
+      const root = [hip[0] - 0.17, hip[1] + 0.04], up = lerp(0.35, -0.62, (tail + 1) / 2), mid = [root[0] - 0.24, root[1] + up * 0.45 + 0.04], end = [root[0] - (kind === 'cat' ? 0.3 : 0.42), root[1] + up];
+      out.tail = end;
+      this.part('tail', () => { const b = S.bush, m = [mid[0], mid[1]]; this.shape([[root[0] + 0.05, root[1] - 0.05], [m[0], m[1] - b], [end[0] - b * 0.4, end[1] - b * 0.6], [end[0] - b, end[1] + b * 0.5], [m[0], m[1] + b * 1.3], [root[0] + 0.05, root[1] + 0.06]], { ...paint, w: 1.2 * thin }); });
+      leg(0);
+      this.part('body', () => {
+        const belly = near(hip, chest, 0.5), nx = chest[0] - hip[0], ny = chest[1] - hip[1], n = Math.hypot(nx, ny), u = [nx / n, ny / n], v = [-u[1], u[0]];
+        const at = (q, a, b) => [q[0] + u[0] * a + v[0] * b, q[1] + u[1] * a + v[1] * b], deep = lerp(0.33, 0.4, down);
+        this.shape([at(hip, -0.2, 0.1), at(hip, -0.08, -0.09), at(belly, 0, -0.05), at(chest, 0.02, -0.1), at(chest, 0.17, 0.06), at(chest, 0.08, deep), at(belly, 0, deep * 0.86), at(hip, -0.05, deep), at(hip, -0.2, 0.24)], paint);
+        if (down > 0.4) this.curve([[hip[0] - 0.02, hip[1] + 0.08], [hip[0] + 0.2, hip[1] + 0.12], [hip[0] + 0.22, hip[1] + 0.3]], { ...line, w: 1.2 });
+      });
+      leg(2);
+      const a = lerp(-1.02, -0.45, low) + nod * 0.7 - tilt * 0.5, base = [chest[0] + 0.04, chest[1] + 0.06], skull = [base[0] + Math.cos(a) * (S.neck + 0.12), base[1] + Math.sin(a) * (S.neck + 0.12)];
+      this.part('neck', () => {
+        const nx = Math.sin(a), ny = -Math.cos(a), t = 0.115;
+        this.shape([[base[0] + nx * 0.17, base[1] + ny * 0.17], [skull[0] + nx * t, skull[1] + ny * t], [skull[0] - nx * t, skull[1] - ny * t], [base[0] - nx * 0.15, base[1] - ny * 0.15]], { ...paint, line: false, washing: { ...paint.washing, shift: [0, 0], loose: 0.1 } });
+        this.curve([[base[0] + nx * 0.17 - 0.04, base[1] + ny * 0.17], [skull[0] + nx * t, skull[1] + ny * t]], line); this.curve([[base[0] - nx * 0.15, base[1] - ny * 0.15], [skull[0] - nx * t, skull[1] - ny * t]], line);
+        const m = near(base, skull, 0.55); out.collar = [m[0] - nx * 0.13, m[1] - ny * 0.13];
+        if (collar) this.line([m[0] + nx * 0.15, m[1] + ny * 0.15], out.collar, { tone: collar, w: 2.4 });
+      });
+      this.part('head', () => this.at(skull[0], skull[1], { rot: nod - tilt * 0.6 + 0.08 }, () => {
+        const q = S.head, z = S.snout, ink = this.dark ? '#141820' : tone, ear = (dx, back) => (kind === 'dog'
+          ? this.shape([[dx - 0.05, -q * 0.66], [dx - 0.15, -q * 0.1], [dx - 0.1, q * 0.42], [dx + 0.02, q * 0.1], [dx + 0.05, -q * 0.6]], { ...paint, wash: mark ?? wash, w: 1.1 * thin, washing: { ...paint.washing, strength: 2 } })
+          : this.shape([[dx - 0.09, -q * 0.5], [dx - 0.02 - back, -q * 1.45], [dx + 0.1, -q * 0.62]], { ...paint, smooth: false, over: 0.2, w: 1.15 * thin }));
+        if (kind !== 'dog') ear(0.09, -0.02);
+        this.shape([[-q * 0.8, -0.02], [-q * 0.45, -q * 0.68], [q * 0.3, -q * 0.62], [q * 0.72, -q * 0.16], [q * 0.72 + z, q * 0.12], [q * 0.7 + z, q * 0.46], [q * 0.3, q * 0.66], [-q * 0.5, q * 0.6]], paint);
+        ear(kind === 'dog' ? -0.07 : -0.1, 0.03);
+        const nose = [q * 0.72 + z - 0.01, q * 0.17]; this.blot(oval(...nose, kind === 'cat' ? 0.028 : 0.045, kind === 'cat' ? 0.022 : 0.036), { tone: ink, wobble: 0.3 });
+        if (sleep) this.curve([[q * 0.12, -q * 0.1], [q * 0.26, 0], [q * 0.4, -q * 0.1]], { tone: ink, w: 1.1 }); else this.dot(q * 0.28, -q * 0.1, 0.034, ink);
+        this.curve([[q * 0.66 + z, q * 0.36], [q * 0.5 + z * 0.4, q * 0.42], [q * 0.4, q * 0.3]], { tone: ink, w: 0.95 });
+        if (kind === 'cat') for (const k of [-0.03, 0.05]) this.line([q * 0.6, q * 0.24 + k * 0.4], [q * 0.6 + 0.24, q * 0.2 + k * 2], { tone: ink, w: 0.6 });
+        const rot = nod - tilt * 0.6 + 0.08; out.nose = [skull[0] + nose[0] * Math.cos(rot) - nose[1] * Math.sin(rot), skull[1] + nose[0] * Math.sin(rot) + nose[1] * Math.cos(rot)];
+      }));
+      out.head = skull; out.back = near(hip, chest, 0.5);
+    }));
+    const page = (q) => [x + q[0] * h * d, ground + q[1] * h];
+    return Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)]));
+  }
+
+  /** A plain chair somebody of height h can sit on. (x, ground) is where their feet are: see person's `sit`. */
+  chair(x, ground, { h = 58, face = 1, wash = 'ochre', name = 'chair' } = {}) {
+    const d = (face < 0 ? -1 : 1) * h, X = (k) => x + k * d, Y = (k) => ground - k * h, o = { w: 1.4 };
+    this.part(name, () => {
+      this.line([X(-0.29), Y(0)], [X(-0.3), Y(0.56)], o); this.line([X(-0.03), Y(0)], [X(-0.04), Y(0.17)], o);
+      this.shape([[X(-0.31), Y(0.185)], [X(-0.01), Y(0.185)], [X(-0.01), Y(0.145)], [X(-0.31), Y(0.145)]], { ...o, smooth: false, over: 0.3, wash });
+      this.line([X(-0.3), Y(0.5)], [X(-0.295), Y(0.2)], { w: 2.2 });
+    });
+  }
+
+  /**
+   * Somebody whose feet are at (x, ground). Everything is measured from their height.
+   *   outfit: 'stick' | 'coat' | 'dress'      hair: 'short' | 'bun' | 'long' | 'none'; hairTone
+   *   face: 1 looks right, -1 left, 0 at you  mouth: 'smile' | 'flat' | 'sad' | 'open' | 'none'
+   *   left, right: where that hand is, measured from their feet in heights, e.g. [0.4, -0.8]
+   *   walk: phase of the step cycle, 0..1 (move them stride(h) per cycle)
+   *   sit: 0 standing to 1 sitting, feet staying put and hips going back      seat: its height, 0.18
+   *   lean: the body forward (+) or back (-), in radians        nod: the head down (+) or up (-)
+   *   feet: [[x, y], [x, y]] to put them somewhere yourself     lift: the whole body off the ground
+   * Returns where things ended up, on the same page units you called it with: { left, right, head, neck, hip, knees, feet }.
+   * Hang what they carry on those points and it stays in the hand.
+   */
+  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.18, lean = 0, nod = 0, feet, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
+    const dir = face < 0 ? -1 : 1, stick = outfit === 'stick', walks = walk != null, down = clamp(sit, -0.2, 1.1);
+    const bob = walks ? -0.018 * (1 - Math.cos(TAU * walk * 2)) / 2 : 0;
+    // Sitting down, the hips go back and the body tips forward over the feet, then comes upright on the seat.
+    const hip = [face ? -dir * 0.15 * down : 0, lerp(-0.3, -seat - 0.025, down) + bob - lift];
+    const tip = dir * (lean + (walks ? 0.035 : 0) + (face ? 0.42 * Math.sin(Math.PI * clamp(down)) : 0));
+    const c = Math.cos(tip), s = Math.sin(tip), body = ([px, py]) => [hip[0] + px * c - py * s, hip[1] + px * s + py * c];
+    const within = (from, to, most) => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]); return d <= most ? to : [lerp(from[0], to[0], most / d), lerp(from[1], to[1], most / d)]; };
+    const out = {}, line = { tone, w: 1.45 }, top = -0.365, r = 0.145;
+    this.part(name, () => this.at(x, ground, { scale: h }, () => {
+      const footAt = (i) => {
+        if (feet) return feet[i];
+        const flat = (i ? 0.075 : -0.075) * (stick ? 1.7 : 1);
+        if (!walks) return [lerp(flat, face ? dir * (i ? 0.055 : -0.02) : flat, clamp(down)), -lift];
         const u = (((walk + i * 0.5) % 1) + 1) % 1;
         return u < 0.5 ? [dir * lerp(0.13, -0.13, u * 2), 0] : [dir * lerp(-0.13, 0.13, ease.inOut(u * 2 - 1)), -0.075 * Math.sin(TAU * (u - 0.5))];
       };
+      out.feet = []; out.knees = [];
+      const bends = walks || feet || lift || (face && down > 0.02);
+      const legs = [0, 1].map((i) => {
+        const from = [hip[0] + (stick || bends ? (stick ? 0 : (i ? 0.03 : -0.03)) : (i ? 0.06 : -0.06)), hip[1]], f = within(from, footAt(i), 0.335);
+        const knee = bends ? joint(from, f, 0.17, 0.17, -dir) : [(from[0] + f[0]) / 2, (from[1] + f[1]) / 2];
+        out.feet[i] = f; out.knees[i] = knee; return { from, f, knee };
+      });
       const leg = (i) => this.part(`leg${i}`, () => {
-        const f = foot(i), top = [hip[0] + (stick || walk != null ? 0 : (i ? 0.06 : -0.06)), hip[1]];
-        const knee = walk == null ? [(top[0] + f[0]) / 2, (top[1] + f[1]) / 2] : joint(top, f, 0.16, 0.16, -dir);
-        this.curve([top, knee, f], { ...line, taper: 0.3 });
+        const { from, f, knee } = legs[i];
+        this.curve([from, knee, f], { ...line, taper: 0.3 });
         if (!stick) this.line(f, [f[0] + (face || (i ? 1 : -1)) * 0.075, f[1] + 0.004], { ...line, w: 2 });
       });
-      const swing = walk == null ? 0 : Math.cos(TAU * walk) * 0.13 * dir;
-      const arm = (i, hand) => this.part(`arm${i}`, () => {
-        const s = i ? 1 : -1, from = [s * (stick ? 0 : 0.085), sh + 0.035];
-        const to = hand ?? [s * (stick ? 0.17 : walk == null ? 0.17 : 0.07) + swing * s, -0.36 + bob];
-        const dx = to[0] - from[0], dy = to[1] - from[1], hangs = dy > 1.2 * Math.abs(dx);
-        // An elbow drops below a hand held out or up, and points away from the body when the hand hangs.
-        const elbow = joint(from, to, 0.175, 0.175, hand ? (dx > 0 ? 1 : -1) * (hangs ? -1 : 1) : -s);
-        this.curve(stick ? [from, to] : [from, elbow, to], { ...line, taper: 0.4 });
+      const swing = walks ? Math.cos(TAU * walk) * 0.5 * dir : 0;
+      const arms = [left, right].map((hand, i) => {
+        const side = i ? 1 : -1, from = body([side * (stick ? 0 : 0.085), top + 0.035]);
+        // A free arm hangs from its shoulder and swings against the legs. A sitting one rests on the knee.
+        const hang = walks ? [from[0] + Math.sin(swing * side) * 0.335, from[1] + Math.cos(swing) * 0.335] : [from[0] + side * (stick ? 0.17 : 0.075), from[1] + 0.325];
+        const rest = face && down > 0 ? [lerp(hang[0], out.knees[i][0], clamp(down)), lerp(hang[1], out.knees[i][1] - 0.015, clamp(down))] : hang;
+        const to = within(from, hand ?? rest, 0.36), dx = to[0] - from[0], dy = to[1] - from[1], hangs = dy > 1.2 * Math.abs(dx);
+        // An elbow drops below a hand held out or up, and points away from the body (behind it, walking) when the hand hangs.
+        const bend = hand ? (dx > 0 ? 1 : -1) * (hangs ? -1 : 1) : walks || (face && down > 0.5) ? dir : -side;
+        out[i ? 'right' : 'left'] = to;
+        return { from, to, elbow: joint(from, to, 0.18, 0.18, bend) };
       });
+      const arm = (i) => this.part(`arm${i}`, () => { const { from, to, elbow } = arms[i]; this.curve(stick ? [from, to] : [from, elbow, to], { ...line, taper: 0.4 }); });
+      // Turned sideways, the arm in front is the far one, so the body covers it unless it reaches back across.
+      const far = face && !stick ? (dir > 0 ? 1 : 0) : -1, behind = far >= 0 && (arms[far].to[0] - arms[far].from[0]) * dir > -0.2;
       leg(0); leg(1);
-      if (stick) this.line([0, -0.71 + bob], hip, line);
+      if (behind) arm(far);
+      if (stick) this.line(body([0, -0.41]), hip, line);
       else {
-        const f = outfit === 'dress' ? 0.2 : 0.135;
+        const wide = outfit === 'dress' ? 0.2 : 0.135, hem = outfit === 'dress' ? 0.1 : 0.04, paint = { ...line, wash, washing: { shift: [1, 0.8], loose: 0.7 }, wobble: 0.6 };
         this.part('body', () => {
-          this.shape([[-0.07, sh], [0.07, sh], [0.125, sh + 0.12], [f, hem + bob], [0, hem + 0.015 + bob], [-f, hem + bob], [-0.125, sh + 0.12]], { ...line, wash, washing: { shift: [1, 0.8], loose: 0.7 }, wobble: 0.6 });
-          if (outfit === 'coat') this.line([face * 0.05, sh + 0.05], [face * 0.06, hem - 0.02 + bob], { tone: 'graphite', w: 0.8 });
+          // Sitting, a skirt lies along the thighs, so the part below the hips turns into a lap.
+          const lap = face ? clamp(down) : 0, w = lerp(wide, 0.125, lap), edge = lerp(hem, 0.03, lap);
+          if (lap > 0.3 && outfit === 'dress') { const k = out.knees[1], e = clamp((lap - 0.3) / 0.7); this.shape([[hip[0] - dir * 0.1, hip[1] - 0.06], [lerp(hip[0], k[0], e), k[1] - 0.045], [lerp(hip[0], k[0] + dir * 0.03, e), k[1] + 0.055], [hip[0] - dir * 0.1, hip[1] + 0.03]], paint); }
+          this.shape([[-0.07, top], [0.07, top], [0.125, top + 0.12], [w, edge], [0, edge + 0.015], [-w, edge], [-0.125, top + 0.12]].map(body), paint);
+          if (outfit === 'coat') this.line(body([face * 0.05, top + 0.05]), body([face * 0.06, 0.02]), { tone: 'graphite', w: 0.8 });
         });
       }
-      arm(0, left); arm(1, right);
-      const r = 0.145, cy = -1 + r + bob, lx = face * 0.05;
-      this.part('head', () => {
-        if (hair === 'bun') this.blot(oval(-face * 0.08, cy - r * 1.2, 0.058, 0.052), { tone });
-        if (hair === 'long') this.blot([[-r * 0.9, cy - r * 0.7], [0, cy - r * 1.12], [r * 0.9, cy - r * 0.7], [r * 1.1, cy + r * 0.7], [r * 0.95, cy + r * 1.35], [-r * 0.95, cy + r * 1.35], [-r * 1.1, cy + r * 0.7]], { tone });
+      for (const i of [0, 1]) if (!behind || i !== far) arm(i);
+      const neck = body([0, top - 0.045]), turn = tip * 0.6 + dir * nod, lx = face * 0.05, dark = hairTone ?? tone;
+      out.neck = neck; out.head = [neck[0] + Math.sin(turn) * r, neck[1] - Math.cos(turn) * r]; out.hip = hip;
+      this.part('head', () => this.at(neck[0], neck[1], { rot: turn }, () => {
+        const cy = -r;
+        if (hair === 'bun') this.blot(oval(-face * 0.08, cy - r * 1.2, 0.058, 0.052), { tone: dark });
+        if (hair === 'long') this.blot([[-r * 0.9, cy - r * 0.7], [0, cy - r * 1.12], [r * 0.9, cy - r * 0.7], [r * 1.1, cy + r * 0.7], [r * 0.95, cy + r * 1.35], [-r * 0.95, cy + r * 1.35], [-r * 1.1, cy + r * 0.7]], { tone: dark });
         this.loop(0, cy, r, r, { ...line, wobble: 0.5 });
-        if (hair !== 'none') this.blot([[-r * 1.02, cy - 0.01], [-r * 0.86, cy - r * 0.72], [0, cy - r * 1.14], [r * 0.86, cy - r * 0.72], [r * 1.02, cy - 0.01], [r * 0.7 + lx, cy - r * 0.42], [lx, cy - r * 0.52], [-r * 0.7 + lx, cy - r * 0.42]], { tone, wobble: 0.4 });
+        if (hair !== 'none') this.blot([[-r * 1.02, cy - 0.01], [-r * 0.86, cy - r * 0.72], [0, cy - r * 1.14], [r * 0.86, cy - r * 0.72], [r * 1.02, cy - 0.01], [r * 0.7 + lx, cy - r * 0.42], [lx, cy - r * 0.52], [-r * 0.7 + lx, cy - r * 0.42]], { tone: dark, wobble: 0.4 });
         if (stick && face === 0 && mouth === 'none') return;
-        for (const s of [-1, 1]) {
-          const ex = lx + s * 0.047, ey = cy + 0.012;
+        for (const k of [-1, 1]) {
+          const ex = lx + k * 0.047, ey = cy + 0.012;
           if (blink) this.line([ex - 0.018, ey], [ex + 0.018, ey], { tone, w: 0.9 }); else this.dot(ex, ey, 0.0165, tone);
         }
-        if (mouth === 'smile') this.curve([[lx - 0.04, cy + 0.062], [lx, cy + 0.084], [lx + 0.04, cy + 0.062]], { tone, w: 1 });
+        const curve = { smile: 0.022, flat: 0, sad: -0.022 }[mouth];
+        if (curve !== undefined) this.curve([[lx - 0.04, cy + 0.07 - curve / 2], [lx, cy + 0.07 + curve / 2], [lx + 0.04, cy + 0.07 - curve / 2]], { tone, w: 1 });
         if (mouth === 'open') this.blot(oval(lx, cy + 0.075, 0.026, 0.03), { tone, wobble: 0.3 });
-      });
+      }));
     }));
+    const page = (q) => [x + q[0] * h, ground + q[1] * h];
+    return Object.fromEntries(Object.entries(out).map(([k, q]) => [k, typeof q[0] === 'number' ? page(q) : q.map(page)]));
   }
 }
+/** How far an animal of size h goes in one walking cycle, with no sliding feet. */
+export const pace = (h = 40) => 0.9 * h;
 /** How far somebody of height h walks in one step cycle, with no sliding feet. */
 export const stride = (h = 58) => 0.52 * h;

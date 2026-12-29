@@ -43,13 +43,26 @@ Point lists: `kit.oval(cx, cy, rx, ry, { from, to })`, `kit.rect(x, y, w, h)`, `
 
 ## People
 
-`p.person(x, ground, o)` stands somebody on a line. Everything scales from `h` (58).
+`p.person(x, ground, o)` draws somebody whose feet are at (x, ground). Everything scales from `h` (58).
 
-- `outfit`: `coat`, `dress`, `stick`. `hair`: `short`, `bun`, `long`, `none`. `wash`: the clothes.
-- `face`: 1 right, -1 left, 0 at you. `mouth`: `smile`, `open`, `none`. `blink: true`.
-- `left`, `right`: the hand on that side of the page, whichever way they face. Where it is, from the feet, in heights. `[0.4, -0.8]` is up and out. Elbows bend themselves. Arms reach 0.35 from the shoulder: about 0.43 out from the feet on their own side, 0.26 across the body. Two people holding hands stand about 0.8 heights apart or less, and each gets the same page point.
+- `outfit`: `coat`, `dress`, `stick`. `hair`: `short`, `bun`, `long`, `none`, with `hairTone: 'grey'` for old people. `wash`: the clothes. A child is the same figure with a smaller `h` (0.6 of the adult's).
+- `face`: 1 right, -1 left, 0 at you. `mouth`: `smile`, `flat`, `sad`, `open`, `none`. `blink: true`.
+- `left`, `right`: the hand on that side of the page, whichever way they face. Where it is, from the feet, in heights: `[0.4, -0.8]` is up and out. Elbows bend themselves, and a hand too far away stops at the arm's reach, 0.36 from the shoulder. Leave a hand out and it hangs, swings with the walk, or rests on the knee.
+- `sit`: 0 standing to 1 sitting. The feet stay where they are and the hips go back 0.15 of `h`. `p.chair(x, ground, { h, face })` with the same `x`, `h` and `face` is under them. For your own bench or bed, put its top 0.18 of `h` up, or say `seat`.
+- `lean`: the body forward (+) or back (-). `nod`: the head down (+) or up (-). Small numbers: 0.1 is a mood, 0.3 is bending over something.
+- `feet: [[x, y], [x, y]]`: put the feet somewhere yourself, for a kick, a pedal or a step. `lift`: how far the body is off the ground.
 - `walk`: the step phase. Move them `kit.stride(h)` per whole phase and the feet do not slide.
 - `name`: give each person their own.
+
+**It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
+
+## Animals
+
+`p.animal(x, ground, { kind, h })` is a dog, a cat or a fox side on. `h` is the height of its back. Use it before you draw one yourself: four legs that walk are hard.
+
+- `walk`: move it `kit.pace(h)` per whole phase. `sit`, `crouch`, `leap`: 0 to 1, and you can move between them with `kit.keys`. `tilt`: nose up (+). `nod`: head down (+), as in sniffing. `tail`: -1 low to 1 high. `sleep: true`. `collar: 'mark'`.
+- It returns `head`, `nose`, `collar`, `back`, `tail` and `feet`. A lead is a curve from `her.right` to `dog.collar` with a point in the middle that hangs lower.
+- Next to somebody of height 60: a dog 24 to 30, a cat 16, a fox 20.
 
 ## Books
 
