@@ -199,3 +199,29 @@ test('a runner moves smoothly, and an animal springs off back feet that are stil
 test('a hop never changes shape at once', () => {
   let last = kit.hop(0, 1, 10); for (let t = 0.005; t < 1; t += 0.005) { const now = kit.hop(t, 1, 10); assert.ok(Math.abs(now.s - last.s) < 0.012 && Math.abs(now.y - last.y) < 0.6, `at ${t}`); last = now; }
 });
+
+test('steps counts every time a foot comes down', () => {
+  for (const steps of [2, 3, 5]) {
+    let falls = 0, up = [false, false]; const o = { from: 60, to: 60 + 20 * (steps - 1), h: 80, steps };
+    for (let t = 0; t < 6; t += 0.005) kit.stroll(t, o).feet.forEach((f, i) => { const now = f[1] < -0.002; if (up[i] && !now) falls++; up[i] = now; });
+    assert.equal(falls, steps);
+  }
+});
+
+test('a hand on its way to a point swings round the shoulder and never folds up', () => {
+  for (const face of [1, -1]) for (const arm of ['left', 'right']) {
+    let last; for (let u = 0; u <= 1.0001; u += 0.02) {
+      let him; const at = [100 + face * 24, 78, u]; run((p) => { him = p.person(100, 150, { h: 80, face, [arm + 'At']: at }); }, 0, { wobble: 0, boil: 0 });
+      const q = him[arm], s = [100 + (arm === 'left' ? -1 : 1) * 0.085 * 80, 150 - 0.63 * 80], d = Math.hypot(q[0] - s[0], q[1] - s[1]);
+      assert.ok(d > 0.23 * 80, `${arm} is ${d} long at ${u}, face ${face}`); if (last) assert.ok(Math.hypot(q[0] - last[0], q[1] - last[1]) < 3.5); last = q;
+      if (u > 0.999) assert.ok(Math.hypot(q[0] - at[0], q[1] - at[1]) < 1 || d > 28.7);
+    }
+  }
+});
+
+test('a heavy load straightens the arm and tips the body away', () => {
+  const who = (load) => { let him; const arm = run((p) => { him = p.person(100, 150, { h: 80, face: 1, load }); }, 0, { wobble: 0, boil: 0 }).filter((i) => i.line).map((i) => i.line.pts); return { him, arm }; };
+  const light = who([0, 0]), heavy = who([0, 1]); assert.ok(heavy.him.head[0] < light.him.head[0] - 1);
+  const line = heavy.arm.find((l) => Math.hypot(l.at(-1)[0] - heavy.him.right[0], l.at(-1)[1] - heavy.him.right[1]) < 0.5), [a, z] = [line[0], line.at(-1)];
+  for (const q of line) assert.ok(Math.abs((z[0] - a[0]) * (q[1] - a[1]) - (z[1] - a[1]) * (q[0] - a[0])) / Math.hypot(z[0] - a[0], z[1] - a[1]) < 2, 'the arm bows');
+});

@@ -55,7 +55,9 @@ Shape options add `smooth: false` (keep corners), `wash`, `washing` (options for
 - `walk`: a `kit.stroll(...)` to go somewhere, or a phase to walk on the spot: see motion.md.
 - `name`: give each person their own.
 
-**Hands and feet on something:** `leftAt`, `rightAt: [x, y]` and `feetAt: [[x, y], [x, y]]` are points on the page: a handlebar, a pedal, a door handle, the edge of a book, somebody else's hand. An arm reaches 0.36 of `h` from the shoulder and a leg 0.39 from the hip. Further than that it stretches out and falls short, so move the person nearer.
+**Hands and feet on something:** `leftAt`, `rightAt: [x, y]` and `feetAt: [[x, y], [x, y]]` are points on the page: a handlebar, a pedal, a door handle, the edge of a book, somebody else's hand. An arm reaches 0.36 of `h` from the shoulder and a leg 0.39 from the hip. Further than that it stretches out and falls short, so move the person nearer. A third number, `[x, y, u]`, says how far the hand has got from where it was, 0 to 1, and it swings there round the shoulder: move `u`, not the point. `load: [left, right]`, 0 to 1, is for something heavy: the arm hangs straight, the body leans away and dips at each step.
+
+**Which arm is in front:** facing right, `right` is the far arm and the body covers it; facing left, `left` is. A far hand sent more than 0.2 of `h` back across the body comes in front of it, so reach forward with the far hand and hold things at the back with the near one.
 
 **It tells you where things ended up:** `const him = p.person(...)` gives `him.left`, `right`, `head`, `neck`, `hip`, `lap`, `knees` and `feet` in page units. Hang a bag, a cup, a lead or an umbrella on those points and it stays in the hand through every pose. **In their arms:** `holds: (him) => { ... }` draws a child, a cat or a parcel over the body and under the near arm, so the arm goes round it. Two people holding hands stand about 0.65 heights apart or less, and both hands get the same page point.
 

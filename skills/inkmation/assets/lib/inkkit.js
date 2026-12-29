@@ -121,9 +121,10 @@ export function hop(t, seconds = 1, height = 20) {
  * and the last step brings the feet together. Give the answer to person or animal as `walk`, and use its x.
  *   const go = kit.stroll(t, { from: 40, to: 150, start: 0.3, h: 58 });   p.person(go.x, 150, { h: 58, face: 1, walk: go });
  * `seconds` sets how long it takes; without it the pace is a natural one. `go.end` is when it is over. `legs: 4` for an animal, `run: true` to run.
+ * `steps` is how many times a foot comes down, the one that closes the walk included.
  */
-export function stroll(t, { from, to, start = 0, h = 58, seconds, legs = 2, run = false }) {
-  const D = to - from, far = Math.abs(D), dir = D < 0 ? -1 : 1, step = (legs === 4 ? 0.45 : run ? 0.5 : 0.3) * h, n = Math.max(1, Math.round(far / step)), s = far / n;
+export function stroll(t, { from, to, start = 0, h = 58, seconds, steps, legs = 2, run = false }) {
+  const D = to - from, far = Math.abs(D), dir = D < 0 ? -1 : 1, step = (legs === 4 ? 0.45 : run ? 0.5 : 0.3) * h, n = Math.max(1, steps ? steps - 1 : Math.round(far / step)), s = far / n;
   const long = seconds ?? (n + 1) * (legs === 4 ? 0.24 : run ? 0.2 : 0.32), end = start + long, T = span(t, start, end) * (n + 1);
   // The body gathers speed over the first step and loses it over the last.
   const q = T < 1 ? T * T / 2 : T > n ? n - (n + 1 - T) ** 2 / 2 : T - 0.5, going = t > start && t < end;
@@ -690,12 +691,14 @@ export class Pen {
    *   lean: the body forward (+) or back (-), in radians        nod: the head down (+) or up (-)
    *   feet: [[x, y], [x, y]] to put them somewhere yourself     lift: the whole body off the ground
    *   leftAt, rightAt, feetAt: the same as points on the page: a handlebar, a pedal, somebody else's hand
+   *            a third number, 0 to 1, is how far the hand has got there from where it was: it swings round the shoulder
+   *   load: [left, right], 0 to 1: how heavy what that hand carries is. The arm hangs straight and the body leans away
    *   astride: () => { ... } draws what is between their legs: a bicycle, a horse
    *   holds: (him) => { ... } draws what is in their arms: over the body, under the near arm
    * Returns where things ended up, on the same page units you called it with: { left, right, head, neck, hip, lap, knees, feet }.
    * Hang what they carry on those points and it stays in the hand.
    */
-  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, leftAt, rightAt, feetAt, holds, astride, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
+  person(x, ground, { h = 58, outfit = 'coat', hair = 'short', hairTone, face = 0, walk = null, left, right, sit = 0, seat = 0.2, lean = 0, nod = 0, feet, hips, leftAt, rightAt, feetAt, load = [0, 0], holds, astride, lift = 0, wash = 'ochre', tone = 'ink', blink = false, mouth = 'smile', name = 'person' } = {}) {
     if (hips) { x = hips[0] + face * 0.21 * sit * h; ground = hips[1] + lerp(0.355, seat + 0.025, sit) * h; }
     const local = (q) => [(q[0] - x) / h, (q[1] - ground) / h];
     if (feetAt) feet = feetAt.map(local);
@@ -705,8 +708,9 @@ export class Pen {
     // The body is highest when it passes over the foot that is down.
     const apart = go && walks ? Math.abs(go.feet[0][0] - go.feet[1][0]) : 0, bob = go ? (walks ? (go.run ? -0.045 * go.bounce * amount : 0.02 * clamp(apart / 0.3 - 0.3)) : 0) : walks ? -0.018 * (1 - Math.cos(TAU * walk * 2)) / 2 : 0;
     // Sitting down, the hips go back and the body tips forward over the feet, then comes upright on the seat.
-    const hip = [-dir * 0.21 * down * side, lerp(-0.355, -seat - 0.025, down) + bob - lift];
-    const tip = dir * (lean + (walks ? (go?.run ? 0.16 : 0.035) * amount : 0) + 0.42 * side * Math.sin(Math.PI * clamp(down)));
+    const hip = [-dir * 0.21 * down * side, lerp(-0.355, -seat - 0.025, down) + bob - lift + (go && walks ? 0.022 * clamp(Math.max(...load)) * amount * go.bounce : 0)];
+    const heavy = clamp(Math.max(...load));
+    const tip = dir * (lean - 0.07 * heavy * side * (1 - clamp(down)) + (walks ? (go?.run ? 0.16 : 0.035) * amount : 0) + 0.42 * side * Math.sin(Math.PI * clamp(down)));
     const c = Math.cos(tip), s = Math.sin(tip), body = ([px, py]) => [hip[0] + px * c - py * s, hip[1] + px * s + py * c];
     const within = (from, to, most) => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]); return d <= most ? to : [lerp(from[0], to[0], most / d), lerp(from[1], to[1], most / d)]; };
     const elbowAt = (from, to, bend) => { const e = joint(from, to, 0.18, 0.18, 1), m = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; return [m[0] + (e[0] - m[0]) * bend, m[1] + (e[1] - m[1]) * bend]; };
@@ -742,12 +746,18 @@ export class Pen {
         // A free arm hangs from its shoulder and swings against the legs. A sitting one rests on the knee.
         const loose = [from[0] + out1 * (stick ? 0.17 : 0.075), from[1] + 0.325], swung = [from[0] + Math.sin(swing * out1) * 0.335, from[1] + Math.cos(swing) * 0.335], hang = walks ? [lerp(loose[0], swung[0], amount), lerp(loose[1], swung[1], amount)] : loose;
         const rest = face && down > 0 ? [lerp(hang[0], out.knees[i][0], clamp(down)), lerp(hang[1], out.knees[i][1] - 0.015, clamp(down))] : hang;
-        const own = (i ? rightAt : leftAt) ? 1 : away(hand, i ? REST.right : REST.left, 0.14), to = within(from, hand ? [lerp(rest[0], hand[0], own), lerp(rest[1], hand[1], own)] : rest, 0.36), dx = to[0] - from[0], dy = to[1] - from[1];
+        const aim = i ? rightAt : leftAt, got = aim ? clamp(aim[2] ?? 1) : 0, own = aim ? got : away(hand, i ? REST.right : REST.left, 0.14), weight = clamp(load[i]);
+        let to = within(from, hand && (!aim || got === 1) ? [lerp(rest[0], hand[0], own), lerp(rest[1], hand[1], own)] : rest, 0.36);
+        // On its way to a point the hand goes round the shoulder, in front, a little folded on the way.
+        if (aim && got < 1) { const ahead = side > 0.3 ? dir : out1, end = within(from, hand, 0.36), polar = (q) => [Math.atan2((q[0] - from[0]) * ahead, q[1] - from[1]), Math.hypot(q[0] - from[0], q[1] - from[1])], [a0, r0] = polar(rest), [a1, r1] = polar(end), a = lerp(a0, a1, got), far = lerp(r0, r1, got) * (1 - 0.26 * Math.sin(Math.PI * got)); to = [from[0] + ahead * Math.sin(a) * far, from[1] + Math.cos(a) * far]; }
+        // A weight pulls the arm straight, a little ahead of the coat.
+        if (weight) { const hung = [from[0] + (side > 0.3 ? dir * 0.05 : out1 * 0.1), from[1] + 0.35]; to = [lerp(to[0], hung[0], weight), lerp(to[1], hung[1], weight)]; }
+        const dx = to[0] - from[0], dy = to[1] - from[1];
         // An elbow drops below a hand held out or up, and points away from the body (behind it, walking) when the hand hangs.
         // It turns over smoothly: halfway, the elbow points at us and the arm looks straight.
         const held = clamp((1.2 * Math.abs(dx) - dy) / 0.12 + 0.5), easy = lerp(-out1, dir, side), bend = lerp(easy, lerp(-out1, clamp(dx / 0.1, -1, 1), held), own);
         out[i ? 'right' : 'left'] = to;
-        return { from, to, elbow: elbowAt(from, to, bend) };
+        return { from, to, elbow: elbowAt(from, to, bend * (1 - 0.8 * weight)) };
       });
       const arm = (i) => this.part(`arm${i}`, () => { const { from, to, elbow } = arms[i]; this.curve(stick ? [from, to] : [from, elbow, to], { ...line, taper: 0.4 }); });
       // Turned sideways, the arm in front is the far one, so the body covers it. Only a hand that was sent back across on purpose comes in front.
