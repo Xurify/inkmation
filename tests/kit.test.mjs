@@ -274,7 +274,7 @@ test('an arm can go in front of the face', () => {
 });
 
 test('what a hand holds lies between its back and its fingers, and stays where it was drawn', () => {
-  for (const hold of ['grip', 'clasp', 'pinch', 'flat']) for (const flip of [false, true]) {
+  for (const hold of ['grip', 'clasp', 'pinch', 'key', 'flat']) for (const flip of [false, true]) {
     const out = run((p) => p.hand(100, 60, { hold, flip, size: 40, rot: 0.3, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 }), at = out.findIndex((i) => i.tone === 'red');
     assert.ok(at > 0 && out.slice(0, at).some((i) => i.line) && out.slice(at + 1).some((i) => i.line), hold);
     assert.ok(Math.hypot(out[at].line.pts[0][0] - 10, out[at].line.pts[0][1] - 10) < 1.5);
@@ -283,7 +283,7 @@ test('what a hand holds lies between its back and its fingers, and stays where i
 
 test('an arm runs into the hand in one stroke on both sides, whichever way it is turned', () => {
   const calm = { wobble: 0, boil: 0 };
-  for (const hold of ['grip', 'clasp', 'pinch', 'down', 'flat', 'point']) for (const [flip, rot, end] of [[false, 0, [0, 60]], [true, 0, [200, 60]], [false, 0.5, [20, 10]]]) {
+  for (const hold of ['grip', 'clasp', 'pinch', 'key', 'down', 'flat', 'point']) for (const [flip, rot, end] of [[false, 0, [0, 60]], [true, 0, [200, 60]], [false, 0.5, [20, 10]]]) {
     const lines = run((p) => p.hand(100, 60, { hold, flip, rot, size: 44, arm: [end] }), 0, calm).filter((i) => i.line).map((i) => i.line.pts);
     const through = lines.filter((l) => Math.hypot(l[0][0] - end[0], l[0][1] - end[1]) < 16 && Math.hypot(l.at(-1)[0] - end[0], l.at(-1)[1] - end[1]) > 85);
     assert.equal(through.length, 2, `${hold} ${flip} ${rot}: ${through.length}`);
@@ -291,6 +291,10 @@ test('an arm runs into the hand in one stroke on both sides, whichever way it is
   }
 });
 
+test('a key hold says where the thumb presses, whichever way the hand is turned', () => {
+  let at; run((p) => p.hand(100, 90, { hold: 'key', size: 44, flip: true, around: (tips) => { at = tips.thumb; } }), 0, { wobble: 0, boil: 0 });
+  assert.ok(Math.abs(at[0] - (100 - 0.74 * 44)) < 1 && Math.abs(at[1] - (90 + 0.15 * 44)) < 1, `${at}`);
+});
 test('each fingertip of a clasp is one closed outline, with no loose end inside it', () => {
   const gaps = (hands) => hands.clasp[0].front.slice(1).map(({ lines: [l, ...more] }) => more.length ? Infinity : Math.hypot(l[0][0] - l.at(-1)[0], l[0][1] - l.at(-1)[1]));
   assert.equal(gaps(HANDS).length, 4); assert.ok(Math.max(...gaps(HANDS)) < 0.1, `${gaps(HANDS)}`);

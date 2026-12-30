@@ -567,7 +567,8 @@ export class Pen {
     const sides = sleeve && (upper ? [far(sleeve.a), far(sleeve.b)] : [far(sleeve.b), far(sleeve.a)]);
     this.part(name, () => this.at(x, y, { rot, scale: k, flip }, () => {
       if (way) { const [a, b] = sides.map((e, n) => trace([...e, ...its.lines[its.wrist[n]].slice(0, 3)], { step: 1 })); this.shape([...a, ...b.reverse()], { ...flesh, smooth: false }); }
-      if (its.finger) { tips.finger = this.where(its.finger); tips.thumb = this.where(its.thumb); }
+      if (its.finger) tips.finger = this.where(its.finger);
+      if (its.thumb) tips.thumb = this.where(its.thumb);
       if (its.palm) tips.palm = this.where(its.palm);
       lay(its);
       const from = (n) => [...(way ? sides[n] : []), ...its.lines[its.wrist[n]]];

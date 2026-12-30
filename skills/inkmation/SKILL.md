@@ -127,6 +127,7 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 - [ ] Three line weights at most: about 1.8 for the subject, 1.2 for detail, 0.8 for hatching. `soft` for what is far.
 - [ ] Two or three hues, plus `mark` for the thing that matters.
 - [ ] Look at every contact first, close up with `--crop`: feet on the ground, hands on what they hold, a body on its seat, a paw on the wall. A gap or an overlap there spoils the drawing sooner than anything else.
+- [ ] In a close-up, you could do it with your own two hands, sitting there: the arms come from one body, and the thumb and fingers press on the thing from both sides.
 - [ ] You can tell whose arm is whose. Elbows and hands stay clear of faces, and of the edge of a coat, or the contact cannot be read.
 - [ ] Every leg that does something is seen doing it: no knee behind a skirt or a box, no hand on top of a knee.
 - [ ] Straight, stiff things stay straight: a long board or a pole gets `wobble: 0.3`.
