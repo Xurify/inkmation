@@ -9,6 +9,7 @@
 //   node render.mjs scene.js --mp4 --webp --gif     the clip (needs ffmpeg)
 //   node render.mjs scene.js --svg 3 [--drawn 2]    one frame as SVG; --drawn makes it draw itself in that many seconds
 //   node render.mjs scene.js --loopcheck            does the last frame lead into the first?
+//   node render.mjs scene.js --motioncheck          does anything jump, or pop in or out?
 //   node render.mjs scene.js --still 1.5 --watch    draw it again on every save
 //
 //   --out path/name   --size hd|fullhd|4k|square|post|reel|1280x720   --width 640 (webp, gif)
@@ -21,13 +22,14 @@ import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createStage } from '../assets/lib/inkstage.js';
+import { motionCheck, say } from './motion.mjs';
 
 const SIZES = { small: [640, 360], hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], square: [1080, 1080], post: [1080, 1350], reel: [1080, 1920] };
 const str = { type: 'string' }, bool = { type: 'boolean' };
 const fail = (m) => { console.error(m); process.exit(1); };
 let args;
 try {
-  args = parseArgs({ allowPositionals: true, options: { still: str, crop: str, zoom: str, over: str, sheet: str, blind: bool, mp4: bool, webp: bool, gif: bool, svg: str, drawn: str, loopcheck: bool, watch: bool, out: str, size: str, width: str, paper: str, clear: bool, seconds: str, fps: str, help: bool } });
+  args = parseArgs({ allowPositionals: true, options: { still: str, crop: str, zoom: str, over: str, sheet: str, blind: bool, mp4: bool, webp: bool, gif: bool, svg: str, drawn: str, loopcheck: bool, motioncheck: bool, watch: bool, out: str, size: str, width: str, paper: str, clear: bool, seconds: str, fps: str, help: bool } });
 } catch (e) { fail(e.message); }
 const { values: o, positionals: files } = args;
 if (o.help || !files.length) {
@@ -50,8 +52,7 @@ const sizeOf = (meta) => {
 const load = (file, fresh) => { if (!fs.existsSync(file)) fail(`No such scene: ${file}`); return import(pathToFileURL(path.resolve(file)).href + (fresh ? `?v=${Date.now()}` : '')); };
 const open = (mod, size = sizeOf(mod.meta)) => { const canvas = make(...size); return { canvas, stage: createStage(mod, { canvas, make, clear: o.clear, overrides }) }; };
 const base = o.out ?? path.join('out', path.basename(files[0], path.extname(files[0])));
-fs.mkdirSync(path.dirname(base), { recursive: true });
-const save = (name, data) => { fs.writeFileSync(name, data); console.log(`${name}  ${Math.round(data.length / 1024)} KB`); };
+const save = (name, data) => { fs.mkdirSync(path.dirname(name), { recursive: true }); fs.writeFileSync(name, data); console.log(`${name}  ${Math.round(data.length / 1024)} KB`); };
 
 // ---- several scenes, or several poses, on one image
 function sheet(cells, numbered) {
@@ -112,12 +113,21 @@ if (o.loopcheck) {
   for (let f = 1; f < stage.frames; f++) { const now = grab(f); steps.push(diff(prev, now)); prev = now; }
   const wrap = diff(prev, first), big = [...steps].sort((a, b) => a - b)[Math.floor(steps.length * 0.95)] ?? 0;
   console.log(`last to first ${wrap.toFixed(2)}, a big ordinary step ${big.toFixed(2)}: ${wrap <= big * 1.35 ? 'the loop closes' : 'THE LOOP JUMPS'}`);
+  // A thing that pops in halfway does not break the loop, but it is worth a look.
+  const most = Math.max(...steps), when = steps.indexOf(most) + 1;
+  if (most > big * 1.5) console.log(`something changes suddenly at ${(when / stage.meta.fps).toFixed(2)} s: look at that frame`);
   if (wrap > big * 1.35) process.exitCode = 2;
+}
+
+if (o.motioncheck) {
+  const found = motionCheck(mod, overrides);
+  console.log(found.length ? `Look at these moments. A kick or a landing may be sharp on purpose; a limb that flips or a thing that pops in is a fault.\n${found.slice(0, 12).map(say).join('\n')}${found.length > 12 ? `\nand ${found.length - 12} more` : ''}` : 'nothing jumps or pops');
 }
 
 // ---- clips
 const clips = ['mp4', 'webp', 'gif'].filter((k) => o[k]);
 if (clips.length) {
+  fs.mkdirSync(path.dirname(base), { recursive: true });
   const { canvas, stage } = open(mod), { width: W, height: H } = canvas, shots = [], began = performance.now();
   for (let f = 0; f < stage.frames; f++) { stage.shoot(f); shots.push(Buffer.from(canvas.getContext('2d').getImageData(0, 0, W, H).data)); }
   console.log(`${stage.frames} drawings in ${((performance.now() - began) / 1000).toFixed(1)} s`);
@@ -136,4 +146,4 @@ if (clips.length) {
     console.log(`${base}.${kind}  ${Math.round(fs.statSync(`${base}.${kind}`).size / 1024)} KB`);
   }
 }
-if (![o.still, o.sheet, o.svg, o.loopcheck, ...clips].some(Boolean)) fail('Say what to make: --still 1, --sheet 6, --mp4, --webp, --gif, --svg 1 or --loopcheck.');
+if (![o.still, o.sheet, o.svg, o.loopcheck, o.motioncheck, ...clips].some(Boolean)) fail('Say what to make: --still 1, --sheet 6, --mp4, --webp, --gif, --svg 1, --loopcheck or --motioncheck.');

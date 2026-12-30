@@ -3,8 +3,8 @@ export const meta = { seconds: 6, paper: 'cream', still: 1.5, alt: 'A ginger cat
 
 const GLASS = [[84, 14], [236, 14], [236, 132], [84, 132]];
 
-function cat(p, t, { sway, clamp, oval }) {
-  const breath = 1 + 0.028 * sway(t, 6, 2), twitch = [2.5, 2.75].some((a) => t >= a && t < a + 0.17);
+function cat(p, t, { sway, clamp, oval, span }) {
+  const breath = 1 + 0.028 * sway(t, 6, 2), twitch = 5 * Math.max(...[2.5, 2.85].map((a) => Math.sin(Math.PI * span(t, a, a + 0.35)) ** 2));
   // The tail hangs over the edge of the sill, and only its tip moves.
   p.part('tail', () => {
     const tip = 5 * sway(t, 6, 1);
@@ -21,9 +21,8 @@ function cat(p, t, { sway, clamp, oval }) {
     for (const [x, y, d] of [[121, 106, 9], [131, 101.5, 11], [142, 99.5, 12], [154, 100, 11], [165, 103, 9]]) p.curve([[x, y], [x + 2.5, y + d * 0.5], [x + 1.5, y + d]], { tone: '#8a4a1c', w: 2 });
   }));
   p.part('head', () => p.at(0, 1.2 * (1 - breath) * 10, {}, () => {
-    p.shape([[173, 125], [174, 114], [172, 101], [183, 108], [195, 108], [207, 101], [207, 114], [209, 125], [204, 136], [191, 140], [178, 136]], { wash: '#d9813a', washing: { strength: 1.5, loose: 0.6 }, w: 1.9 });
-    if (twitch) p.curve([[206, 103], [211, 101], [208, 110]], { w: 1.4 });
-    p.curve([[176, 107], [178, 112], [182, 111]], { tone: 'rose', w: 1.4 }); p.curve([[204, 107], [201, 112], [198, 111]], { tone: 'rose', w: 1.4 });
+    p.shape([[173, 125], [174, 114], [172, 101], [183, 108], [195, 108], [207 + twitch, 101 + twitch * 0.3], [207, 114], [209, 125], [204, 136], [191, 140], [178, 136]], { wash: '#d9813a', washing: { strength: 1.5, loose: 0.6 }, w: 1.9 });
+    p.curve([[176, 107], [178, 112], [182, 111]], { tone: 'rose', w: 1.4 }); p.curve([[204 + twitch * 0.6, 107], [201, 112], [198, 111]], { tone: 'rose', w: 1.4 });
     for (const x of [187, 191, 195]) p.line([x, 109], [x + 0.2, 114], { tone: '#8a4a1c', w: 1.7 });
     p.curve([[179, 122], [182, 124.5], [186, 123]], { w: 1.5 }); p.curve([[196, 123], [200, 124.5], [203, 122]], { w: 1.5 });
     p.blot([[189, 127], [193, 127], [191, 129.4]], { tone: '#b5524a', wobble: 0.3 });
