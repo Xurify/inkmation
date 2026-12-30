@@ -1,3 +1,4 @@
+import {solid} from './fit.mjs';
 // Visible edges of a posed hand as smooth pen strokes, and the flesh between them as filled shapes.
 import {posed,render,ap} from './lab.mjs';
 const PPM=9000,SCALE=165,U=PPM/SCALE;                 // drawing units to a metre: `size` 22 is the wrist to a pinch, an open hand is 31
@@ -6,13 +7,17 @@ const rdp=(p,e)=>{if(p.length<3)return p;const [a,b]=[p[0],p.at(-1)],L=Math.hypo
 const along=(p)=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
 /** Points close enough together that a spline through them keeps the shape, far enough apart that the pen stays loose. */
 const settle=(p,e,most)=>{const k=rdp(p,e),o=[k[0]];for(let i=1;i<k.length;i++){const a=o.at(-1),b=k[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/most);if(n>1){const i0=p.indexOf(k[i-1]),i1=p.lastIndexOf(b);for(let c=1;c<n;c++)o.push(p[Math.round(i0+(i1-i0)*c/n)]);}o.push(b);}return o;};
-export function trace({pose,M},{front,edge,quiet,skip=[],nails:shown=[1,2,3,4,5],cut=0.012,step=0.0042,least=1.5,soft=0.42}={}){
+export function trace({pose,M,thing},{front,edge,quiet,skip=[],nails:shown=[1,2,3,4,5],cut=0.012,step=0.0042,least=1.5,soft=0.42,onto=0}={}){
   const hand=posed(pose),o={W:2100,H:1700,ppm:PPM,ox:260,oy:850,only:[0,1,2,3,4,5].filter(q=>!skip.includes(q))},r=render(hand,M,o),{W,H,z,id,jn}=r,wristX=ap(M,[0,0,-cut]),N=W*H;
   // Cut the hand off square at the wrist: the arm carries on from there.
   const ax=[M[8],M[9]].map(v=>-v),al=Math.hypot(...ax),A=ax.map(v=>v/al),w0=[o.ox+wristX[0]*PPM,o.oy+wristX[1]*PPM];
   const off=(x,y)=>(x-w0[0])*A[0]+(y-w0[1])*A[1];
   const inHand=new Uint8Array(N);for(let k=0;k<N;k++)inHand[k]=id[k]>=0&&off(k%W,Math.floor(k/W))>=0?1:0;
   const O=[(w0[0]-o.ox)/U,(w0[1]-o.oy)/U],F=new Uint8Array(N);if(front)for(let k=0;k<N;k++)if(inHand[k])F[k]=+front({part:id[k],joint:jn[k],x:((k%W)-o.ox)/U-O[0],y:(Math.floor(k/W)-o.oy)/U-O[1],z:z[k]/PPM,J:hand.J,M});
+  // Round a real thing, what is in front is what the eye finds nearer than the thing: each finger from there to where it goes behind.
+  if(thing){const only=render({V:[]},M,{...o,only:[-9],more:[solid(thing)]}).z,seen=(k)=>inHand[k]&&(only[k]<-1e8||z[k]>only[k]),mine=(k)=>id[k]>0||(id[k]===0&&jn[k]===1&&only[k]>-1e8),todo=[];
+    for(let k=0;k<N;k++)if(mine(k)&&seen(k)&&only[k]>-1e8){F[k]=1;todo.push(k);}
+    while(todo.length){const k=todo.pop();for(const q of [k-1,k+1,k-W,k+W])if(!F[q]&&id[q]===id[k]&&mine(q)&&seen(q)&&Math.abs(z[q]-z[k])<step*PPM){F[q]=1;todo.push(q);}}}
   // Leaving a finger out can open a hole in the hand that is not there: fill it, and draw no edge round it.
   const hole=new Uint8Array(N);if(skip.length){const all=render(hand,M,{...o,only:undefined}).id,out=new Uint8Array(N),todo=[0];out[0]=1;while(todo.length){const k=todo.pop(),x=k%W;for(const q of [x&&k-1,x<W-1&&k+1,k-W,k+W])if(q>0&&q<N&&!out[q]&&id[q]<0){out[q]=1;todo.push(q);}}
     for(let k=0;k<N;k++)if(id[k]<0&&!out[k]&&all[k]>=0)hole[k]=inHand[k]=1;}
@@ -68,9 +73,9 @@ export function trace({pose,M},{front,edge,quiet,skip=[],nails:shown=[1,2,3,4,5]
   // The two lines that run out over the wrist, turned to start there: the arm is drawn on into them.
   const outs=[];back.lines.forEach((l,i)=>{for(const e of [0,1]){const p=e?l.at(-1):l[0];if(Math.abs(p[0]*A[0]+p[1]*A[1])<1.3)outs.push([p[0]*A2[0]+p[1]*A2[1],i,e]);}});outs.sort((a,b)=>a[0]-b[0]);
   if(outs.length<2)throw new Error('no wrist');const ends=[outs[0],outs.at(-1)];for(const [,i,e] of ends)if(e)back.lines[i].reverse();
-  const groups=front?[...new Set(F)].filter(Boolean).sort():[];
+  const groups=front||thing?[...new Set(F)].filter(Boolean).sort():[];
   const wrist=ends.map(e=>e[1]),pieces=groups.map(g=>piece(g,F.map(v=>v===g?1:0)));
   // Where a wrist line runs straight on into a piece in front, the pen does not lift: that stroke waits and is drawn whole.
-  const on=wrist.map((w,n)=>{if(n)return null;const end=back.lines[w].at(-1);for(const [i,q] of pieces.slice(0,1).entries())for(const [j,l] of q.lines.entries())for(const e of [0,1]){const c=e?l.at(-1):l[0];if(Math.hypot(c[0]-end[0],c[1]-end[1])<2.4){if(e)l.reverse();return [i,j];}}return null;});
+  const on=wrist.map((w,n)=>{if(n!==onto)return null;const end=back.lines[w].at(-1);if(thing&&end[0]>ap(M,thing.at)[0]*SCALE-O[0])return null;for(const [i,q] of pieces.slice(0,1).entries())for(const [j,l] of q.lines.entries())for(const e of [0,1]){const c=e?l.at(-1):l[0];if(Math.hypot(c[0]-end[0],c[1]-end[1])<2.4){if(e)l.reverse();return [i,j];}}return null;});
   return {...back,wrist,on,front:pieces,at,J:hand.J};
 }

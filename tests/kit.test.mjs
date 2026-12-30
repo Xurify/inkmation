@@ -295,18 +295,30 @@ test('a key hold says where the thumb presses, whichever way the hand is turned'
   let at; run((p) => p.hand(100, 90, { hold: 'key', size: 44, flip: true, around: (tips) => { at = tips.thumb; } }), 0, { wobble: 0, boil: 0 });
   assert.ok(Math.abs(at[0] - (100 - 0.74 * 44)) < 1 && Math.abs(at[1] - (90 + 0.15 * 44)) < 1, `${at}`);
 });
-test('each fingertip of a clasp is one closed outline, with no loose end inside it', () => {
-  const gaps = (hands) => hands.clasp[0].front.slice(1).map(({ lines: [l, ...more] }) => more.length ? Infinity : Math.hypot(l[0][0] - l.at(-1)[0], l[0][1] - l.at(-1)[1]));
-  assert.equal(gaps(HANDS).length, 4); assert.ok(Math.max(...gaps(HANDS)) < 0.1, `${gaps(HANDS)}`);
-});
-test('the fingertips of a clasp come round the far edge, as far as a real finger reaches', () => {
-  for (const [width, fingers] of [[36, 4], [45, 4], [51, 3], [60, 0], [80, 0]]) {
-    const size = 88, k = size / 22, edge = 20 + 8 * k + width, out = run((p) => p.hand(20, 90, { hold: 'clasp', size, width, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 });
-    const at = out.findIndex((i) => i.tone === 'red'), closed = ({ pts }) => Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1, tips = out.slice(at + 1).filter((i) => i.line && closed(i.line)).map((i) => i.line.pts.map((q) => q[0])).filter((x) => Math.max(...x) > edge && Math.min(...x) < edge);
-    const arm = run((p) => p.hand(20, 90, { hold: 'clasp', size, width }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line).map((i) => i.line.pts).filter((l) => l[0][0] < 24 && l[0][1] > 90);
-    assert.ok(arm.length === 1 && Math.max(...arm[0].map((q) => q[0])) < edge, 'the lower edge of the hand stays behind what it holds');
-    assert.equal(tips.length, fingers, `at width ${width}`);
-    assert.ok(out.slice(0, at).filter((i) => i.line).every((i) => Math.max(...i.line.pts.map((q) => q[0])) < edge), 'nothing of the hidden fingers sticks out past the far edge');
+const still = { wobble: 0, boil: 0 };
+test('a hand closes to the thickness of what it holds, with thumb and fingers in front of it', () => {
+  for (const [hold, widths] of [['grip', [6, 9, 12, 18]], ['clasp', [26, 32, 38, 44]], ['pack', [35, 40, 46]]]) for (const width of widths) {
+    let at; const out = run((p) => p.hand(100, 90, { hold, size: 88, width, around: (tips) => { at = tips; p.line([10, 10], [30, 10], { tone: 'red' }); } }), 0, still);
+    assert.ok(Math.abs(at.width - width) <= Math.max(1.8, width * 0.12), `${hold} ${width}: drawn ${at.width}`);
+    const mid = (at.held[0][0] + at.held[1][0]) / 2, over = out.slice(out.findIndex((i) => i.tone === 'red') + 1).filter((i) => i.line).flatMap((i) => i.line.pts);
+    assert.ok(over.some((q) => q[0] > mid && q[1] > 90) , `${hold} ${width}: fingers come round the far side`);
+    assert.ok(over.some((q) => q[1] < 80), `${hold} ${width}: the thumb is in front`);
   }
+  assert.throws(() => run((p) => p.hand(0, 0, { hold: 'clasp', size: 50, width: 60 })), /closes round/);
+});
+test('a hand can be placed by what it holds, whichever way it is turned', () => {
+  for (const hold of ['grip', 'clasp', 'pack', 'pinch', 'key', 'flat']) for (const flip of [false, true]) for (const rot of [0, 1.1]) {
+    let at; run((p) => p.hand(140, 70, { hold, by: 'held', flip, rot, size: 50, around: (tips) => { at = tips; } }), 0, still);
+    const q = at.palm ?? (Array.isArray(at.held[0]) ? [(at.held[0][0] + at.held[1][0]) / 2, (at.held[0][1] + at.held[1][1]) / 2] : at.held);
+    assert.ok(Math.hypot(q[0] - 140, q[1] - 70) < 0.1, `${hold} ${flip} ${rot}: ${q}`);
+  }
+  assert.throws(() => run((p) => p.hand(0, 0, { hold: 'point', by: 'held' })), /holds nothing/);
+});
+test('a forearm is one straight bone, and the bend is at the wrist', () => {
+  const lines = run((p) => p.hand(160, 60, { hold: 'grip', size: 50, arm: [[-20, 190]] }), 0, still).filter((i) => i.line).map((i) => i.line.pts).filter((l) => l[0][0] < 20);
+  assert.equal(lines.length, 2);
+  for (const l of lines) { const part = l.filter((q) => q[0] < 90), [a, b] = [part[0], part.at(-1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (const q of part) assert.ok(Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / d < 1.2); }
+});
+test('names a hold it does not know', () => {
   assert.throws(() => run((p) => p.hand(0, 0, { hold: 'fist' })), /hold is one of/);
 });

@@ -29,20 +29,26 @@ export function view({turn=0,tilt=0,spin=0}={}){
   const start=[0,-1*-1,0,0, 0,0,1,0, -1,0,0,0, 0,0,0,1];
   return mul(rot('z',spin),mul(rot('y',tilt),mul(rot('x',turn),start)));
 }
-export function render({V},M,{W=900,H=640,ppm=4200,ox=170,oy=320,only}={}){
+export function render({V},M,{W=900,H=640,ppm=4200,ox=170,oy=320,only,more=[]}={}){
   const z=new Float32Array(W*H).fill(-1e9),id=new Int8Array(W*H).fill(-1),jn=new Int8Array(W*H).fill(-1),sh=new Float32Array(W*H);
   const Q=V.map(v=>{const a=ap(M,v);return [ox+a[0]*ppm,oy+a[1]*ppm,a[2]*ppm];});
-  for(let t=0;t<idx.length;t+=3){const I=[idx[t],idx[t+1],idx[t+2]],[A,B,C]=I.map(i=>Q[i]);
+  if(V.length)for(let t=0;t<idx.length;t+=3){const I=[idx[t],idx[t+1],idx[t+2]],[A,B,C]=I.map(i=>Q[i]);
     const ps=I.map(i=>partOf(main[i])),pt=ps[1]===ps[2]?ps[1]:ps[0];if(only&&!only.includes(pt))continue;
     const ar=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(ar)<1e-6)continue;
     const u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],v=[C[0]-A[0],C[1]-A[1],C[2]-A[2]],nn=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],nl=Math.abs(nn[2])/Math.hypot(...nn);
     const x0=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),x1=Math.min(W-1,Math.ceil(Math.max(A[0],B[0],C[0]))),y0=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),y1=Math.min(H-1,Math.ceil(Math.max(A[1],B[1],C[1])));
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const w1=((x-A[0])*(C[1]-A[1])-(y-A[1])*(C[0]-A[0]))/ar,w2=((B[0]-A[0])*(y-A[1])-(B[1]-A[1])*(x-A[0]))/ar,w0=1-w1-w2;if(w0<-1e-4||w1<-1e-4||w2<-1e-4)continue;const d=w0*A[2]+w1*B[2]+w2*C[2],k=y*W+x;if(d>z[k]){z[k]=d;id[k]=pt;sh[k]=nl;const m=[w0,w1,w2];jn[k]=main[I[m.indexOf(Math.max(...m))]];}}}
+  // Whatever the hand holds, and the arm it is on: other solids in the same space, so each hides what is behind it.
+  for(const {V:mv,T,part}of more){const q=mv.map(v=>{const a=ap(M,v);return [ox+a[0]*ppm,oy+a[1]*ppm,a[2]*ppm];});
+    for(let t=0;t<T.length;t+=3){const A=q[T[t]],B=q[T[t+1]],C=q[T[t+2]],ar=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(ar)<1e-6)continue;
+      const u=B.map((v,i)=>v-A[i]),v=C.map((w,i)=>w-A[i]),nn=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],ar],nl=Math.abs(ar)/Math.hypot(...nn);
+      const y1=Math.min(H-1,Math.max(A[1],B[1],C[1])),x1=Math.min(W-1,Math.max(A[0],B[0],C[0]));
+      for(let y=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1])));y<=y1;y++)for(let x=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0])));x<=x1;x++){const w1=((x-A[0])*(C[1]-A[1])-(y-A[1])*(C[0]-A[0]))/ar,w2=((B[0]-A[0])*(y-A[1])-(B[1]-A[1])*(x-A[0]))/ar,w0=1-w1-w2;if(w0<-1e-4||w1<-1e-4||w2<-1e-4)continue;const d=w0*A[2]+w1*B[2]+w2*C[2],k=y*W+x;if(d>z[k]){z[k]=d;id[k]=part;sh[k]=nl;jn[k]=0;}}}}
   return {W,H,z,id,jn,sh,Q,ppm,ox,oy};
 }
 export function png(file,W,H,rgb){const crcT=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;}),crc=(b)=>{let c=0xffffffff;for(const x of b)c=crcT[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0;},ch=(t,d)=>{const h=Buffer.alloc(4);h.writeUInt32BE(d.length);const td=Buffer.concat([Buffer.from(t),d]),e=Buffer.alloc(4);e.writeUInt32BE(crc(td));return Buffer.concat([h,td,e]);};
   const raw=Buffer.alloc((W*3+1)*H);for(let y=0;y<H;y++)for(let x=0;x<W*3;x++)raw[y*(W*3+1)+1+x]=rgb[y*W*3+x];const I=Buffer.alloc(13);I.writeUInt32BE(W,0);I.writeUInt32BE(H,4);I[8]=8;I[9]=2;fs.writeFileSync(file,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',I),ch('IDAT',zlib.deflateSync(raw)),ch('IEND',Buffer.alloc(0))]));}
 /** Where a pen would draw: the outline, one part in front of another, two fingers touching. */
 export function inked(r,step=14){const {W,H,z,id}=r,e=new Uint8Array(W*H);for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const k=y*W+x;for(const q of [k+1,k+W]){if(id[k]<0&&id[q]<0)continue;const gap=Math.abs(z[k]-z[q])>step,two=id[k]!==id[q]&&id[k]>0&&id[q]>0;if(gap||two)e[k]=1;}}return e;}
-export function sheet(file,rs,cols=3,s=1){const {W,H}=rs[0],rows=Math.ceil(rs.length/cols),TW=W*cols,TH=H*rows,o=new Uint8Array(TW*TH*3).fill(250);const C=[[238,214,190],[250,190,170],[200,225,190],[190,210,240],[240,225,160],[220,195,235]];
+export function sheet(file,rs,cols=3,s=1){const {W,H}=rs[0],rows=Math.ceil(rs.length/cols),TW=W*cols,TH=H*rows,o=new Uint8Array(TW*TH*3).fill(250);const C=[[238,214,190],[250,190,170],[200,225,190],[190,210,240],[240,225,160],[220,195,235],[224,176,96]];
   rs.forEach((r,n)=>{const e=inked(r),X=(n%cols)*W,Y=Math.floor(n/cols)*H;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x,q=((Y+y)*TW+X+x)*3;if(r.id[k]>=0)for(let c=0;c<3;c++)o[q+c]=C[r.id[k]][c]*(0.55+0.45*r.sh[k]);if(e[k]||(x&&e[k-1])||(y&&e[k-W]))o[q]=o[q+1]=o[q+2]=20;}});png(file,TW,TH,o);}

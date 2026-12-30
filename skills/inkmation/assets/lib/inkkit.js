@@ -245,11 +245,6 @@ export function ribbon(points, widths) {
 const I = [1, 0, 0, 1, 0, 0];
 const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
-/** Where the near edge of the thing in a clasp goes, from the wrist, for a hand 22 long. */
-const NEAR_EDGE = 8;
-// How far from the wrist each finger, first to little, can still hook round an edge: measured on the posed hand, with a little give.
-const REACH = [21.5, 22, 21, 19.5];
-
 export class Pen {
   /** `surface` puts filled shapes on something: see inksurface.js. */
   constructor(surface, { view = [320, 180], wobble = 1, boil = 1, hold = 2, cycle = 3, weight = 1, step = 1.2, dark = false } = {}) {
@@ -544,30 +539,43 @@ export class Pen {
   }
   /**
    * A hand seen close up, its wrist at (x, y). `size` is from the wrist to what a pinch holds, and an open hand is 1.4 of it. Unturned it points right.
-   *   hold: 'grip'   closed round a bar or a handle that runs up and down
-   *         'clasp'  round something wide, a jar, a lock, a phone: thumb on the front, fingers round the back
-   *         'pinch'  thumb and first finger, `open` 0 to 1: a key, scissors, a cork, a thread
+   *   hold: 'grip'   a fist round a handle, a pole, a rope     'clasp'  fingers round a glass, a jar, a bottle
+   *         'pack'   round something flat: a phone, cards, a lock     'key'   a flat thing between thumb and bent finger
+   *         'pinch'  thumb and first finger, `open` 0 to 1: a thread, a needle, a card, a cork
    *         'down'   lying flat, seen from above: pressing, stroking, holding paper still. `open` spreads the fingers
    *         'flat'   open, palm up, something lying on it          'point'
-   *   around: (at) => { ... } draws the thing that is held, between the back of the hand and the fingers. For all but down and point
-   * arm: [[x, y], ...] draws the forearm too, from the wrist through those points, off the page, in one line with the hand.
-   * cuff: 0 to 1, how far up the arm. width: how wide the thing in a clasp is, so the fingertips come round its far edge.
-   * Gives back, and hands to `around`, on the page, `{ finger, thumb }`, the tips of a pinch, or `{ palm }`, where a thing lies on a flat hand.
+   *   by: 'wrist' (what x, y is), or 'held': x, y is then the middle of what is held, the tips of a pinch, the palm of 'flat'
+   *   width: how thick the held thing is, for grip, clasp and pack. The fingers close to fit it
+   *   around: (at) => { ... } draws the held thing, between the back of the hand and the fingers
+   *   arm: [[x, y]] draws the forearm to that point, off the page. A forearm is one bone: it is straight, and only the wrist bends
+   *   cuff: 0 to 1, how far up the arm
+   * Gives back, and hands to `around`, on the page: `{ held: [a, b], width }`, a line along the thing (a at the thumb) and how
+   * thick to draw it; `{ finger, thumb, held }`, the tips of a pinch; `{ palm }`, where a thing lies on a flat hand.
    * For somebody drawn whole, leave hands out: their arms end in a line.
    */
-  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', open = 0, width, arm, cuff, around, wash, name = 'hand' } = {}) {
+  hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', by = 'wrist', open = 0, width, arm, cuff, around, wash, name = 'hand' } = {}) {
     const steps = HANDS[hold]; if (!steps) throw new Error(`p.hand: hold is one of ${Object.keys(HANDS).join(', ')}.`);
-    const k = size / 22, edge = NEAR_EDGE + width / k, all = steps[Math.round(clamp(open) * (steps.length - 1))];
-    // Behind something held, the fingers are out of sight: only the ends that hook round its far edge show.
-    const its = hold === 'clasp' && width ? { ...all, fill: all.fill.map((f) => f.map(([a, b]) => [Math.min(a, edge), b])), lines: all.lines.filter((_, i) => all.wrist.includes(i)) } : all;
+    const k = size / 22, fits = steps[0].width, off = (s) => Math.abs(s.width - width / k);
+    if (fits && width && (width / k < fits * 0.5 || width / k > steps.at(-1).width * 1.15)) throw new Error(`p.hand: a ${hold} of size ${size} closes round ${(fits * k).toFixed(0)} to ${(steps.at(-1).width * k).toFixed(0)} units, not ${width.toFixed(0)}.`);
+    const its = fits ? (width ? steps.reduce((m, s) => off(s) < off(m) ? s : m) : steps[steps.length >> 1]) : steps[Math.round(clamp(open) * (steps.length - 1))];
+    const half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], heldAt = its.held ? half(...its.held) : its.finger ? half(its.finger, its.thumb) : its.palm ?? its.thumb;
+    if (by === 'held') {
+      if (!heldAt) throw new Error(`p.hand: a '${hold}' holds nothing to place it by.`);
+      const hx = heldAt[0] * k * (flip ? -1 : 1), hy = heldAt[1] * k; x -= hx * Math.cos(rot) - hy * Math.sin(rot); y -= hx * Math.sin(rot) + hy * Math.cos(rot);
+    }
     const outer = this.m, tips = {};
     const flesh = { line: false, wash, washing: { loose: 0.2, shift: [0.3, 0.3], strength: 0.8 } }, line = { w: 1.25 * clamp(size / 50, 0.72, 1), wobble: 0.35, taper: 0.1 };
     const lay = ({ fill, nails }) => { fill.forEach((f) => this.shape(f, flesh)); if (size >= 45) nails.forEach((n) => this.curve(n, { w: 0.75, wobble: 0.3 })); };
     // The forearm, from the wrist outwards, in the hand's own coordinates: its two edges run on into the hand without a join.
     const mine = ([px, py]) => { const dx = (px - x) / k, dy = (py - y) / k, a = dx * Math.cos(rot) + dy * Math.sin(rot); return [flip ? -a : a, dy * Math.cos(rot) - dx * Math.sin(rot)]; };
-    const [up, low] = its.wrist.map((i) => its.lines[i][0]), thick = Math.hypot(up[0] - low[0], up[1] - low[1]);
-    const way = arm && [[(up[0] + low[0]) / 2, (up[1] + low[1]) / 2], ...arm.map(mine)], sleeve = way && ribbon(way, way.map((_, n) => thick * (1 + 0.3 * n / (way.length - 1))));
-    const far = (e) => e.filter(([ex, ey], n) => n % 4 === 0 && Math.hypot(ex - way[0][0], ey - way[0][1]) > thick * 0.8).reverse();
+    const [up, low] = its.wrist.map((i) => its.lines[i][0]), thick = Math.hypot(up[0] - low[0], up[1] - low[1]), root = half(up, low);
+    const end = arm && mine(arm.at(-1)), long = arm && Math.hypot(end[0] - root[0], end[1] - root[1]) || 1;
+    // The bend is all in the first bit behind the wrist. It swells to the thick of the arm, then runs straight.
+    const way = arm && [root, ...[0.35, 1.1, 2.4].map((d) => d * thick).filter((d) => d < long * 0.8).map((d, n) => { const u = [(end[0] - root[0]) / long, (end[1] - root[1]) / long], b = n ? 0 : 0.5; return [root[0] + d * (u[0] * (1 - b) - b), root[1] + d * u[1] * (1 - b)]; }), end];
+    const sleeve = way && ribbon(way, way.map(([a, b]) => thick * (1 + 0.42 * clamp(Math.hypot(a - root[0], b - root[1]) / (thick * 4))) ));
+    const bit = (e, u) => { const n = clamp(u) * (e.length - 1), i = Math.min(e.length - 2, Math.floor(n)); return [lerp(e[i][0], e[i + 1][0], n - i), lerp(e[i][1], e[i + 1][1], n - i)]; };
+    // As many points however long the arm is, so it does not flicker as the hand moves.
+    const near = Math.min(0.5, thick * 0.55 / long), far = (e) => Array.from({ length: 15 }, (_, i) => bit(e, 1 - (1 - near) * i / 14));
     const upper = sleeve && Math.hypot(sleeve.a[0][0] - up[0], sleeve.a[0][1] - up[1]) < Math.hypot(sleeve.b[0][0] - up[0], sleeve.b[0][1] - up[1]);
     const sides = sleeve && (upper ? [far(sleeve.a), far(sleeve.b)] : [far(sleeve.b), far(sleeve.a)]);
     this.part(name, () => this.at(x, y, { rot, scale: k, flip }, () => {
@@ -575,17 +583,15 @@ export class Pen {
       if (its.finger) tips.finger = this.where(its.finger);
       if (its.thumb) tips.thumb = this.where(its.thumb);
       if (its.palm) tips.palm = this.where(its.palm);
+      if (its.held) { tips.held = its.held.map((q) => this.where(q)); tips.width = its.width * k; } else if (heldAt) tips.held = this.where(heldAt);
       lay(its);
-      const from = (n) => [...(way ? sides[n] : []), ...its.lines[its.wrist[n]]];
+      // With an arm on it, the pen rounds the corner of the wrist.
+      const from = (n) => { const l = its.lines[its.wrist[n]]; return way ? [...sides[n], ...l.slice(Math.min(2, l.length - 2))] : l; };
       its.lines.forEach((l, i) => { const n = its.wrist.indexOf(i); if (n < 0 || !its.on[n]) this.curve(n >= 0 ? from(n) : l, n >= 0 ? { ...line, taper: 0.02 } : line); });
       if (around) { const m = this.m; this.m = outer; try { this.part('held', () => around(tips)); } finally { this.m = m; } }
-      its.front.forEach((piece, i) => {
-        // The end of each finger in a clasp slides to the far edge of what is held. Out of reach, they stay behind it.
-        const slide = i && width ? edge - its.rim[i - 1] : 0; if (i && width && edge > REACH[i - 1]) return;
-        this.at(slide, 0, {}, () => { lay(piece); piece.lines.forEach((l, j) => { const n = its.on.findIndex((o) => o && o[0] === i && o[1] === j); this.curve(n < 0 ? l : [...from(n).slice(0, -1), ...l.slice(1)], i ? line : { ...line, taper: 0.03 }); }); });
-      });
+      its.front.forEach((piece, i) => { lay(piece); piece.lines.forEach((l, j) => { const n = its.on.findIndex((o) => o && o[0] === i && o[1] === j); this.curve(n < 0 ? l : [...from(n).slice(0, -1), ...l.slice(1)], n < 0 ? line : { ...line, taper: 0.03 }); }); });
       // A cuff is one curved line round the arm, so far up it from the wrist.
-      if (way && cuff) { const n = Math.min(sleeve.a.length - 1, Math.max(1, Math.round(cuff * (sleeve.a.length - 1)))), [p0, p1] = [sleeve.a[n], sleeve.b[n]], q = [sleeve.a[n - 1], sleeve.b[n - 1]], m = [(p0[0] + p1[0]) / 2 + ((q[0][0] + q[1][0]) / 2 - (p0[0] + p1[0]) / 2) * 0.1 + 1, (p0[1] + p1[1]) / 2]; this.curve([p0, m, p1], { ...line, w: line.w * 0.88 }); }
+      if (way && cuff) { const [p0, p1] = [bit(sleeve.a, cuff), bit(sleeve.b, cuff)], q = half(bit(sleeve.a, cuff - 0.04), bit(sleeve.b, cuff - 0.04)), c = half(p0, p1), l = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1; this.curve([p0, [c[0] + (q[0] - c[0]) / l * 1.2, c[1] + (q[1] - c[1]) / l * 1.2], p1], { ...line, w: line.w * 0.88 }); }
     }));
     return tips;
   }
