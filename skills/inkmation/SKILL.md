@@ -34,7 +34,7 @@ This is a quick, light pen sketch, not a cartoon or a children's-book illustrati
 | `assets/lib/inkhands.js` | The strokes `p.hand` draws from, traced from a real hand model by `tools/hands` in the repo. Do not edit |
 | `assets/lib/inksurface.js`, `inkstage.js` | Canvas and SVG output, and the stage the page and the renderer share |
 | `assets/stage/` | `stage.js` (`mountInk` for a web page) and `index.html` (a viewer) |
-| `assets/scenes/` | `starter.js` (copy this), `from-work.js` (explains one idea), `title.js` (handwriting and a person), `cat-window.js` and `lighthouse.js` (full loops) |
+| `assets/scenes/` | `starter.js` (copy this), `from-work.js` (explains one idea), `title.js` (handwriting and a person), `pour.js` (two hands close up), `cat-window.js` and `lighthouse.js` (full loops) |
 | `scripts/render.mjs` | The renderer. `--help` lists everything |
 | `references/pen.md` | Every pen call and its options. Read it before your first scene |
 | `references/motion.md` | Timing, loops, walking, and effects drawn by hand |
