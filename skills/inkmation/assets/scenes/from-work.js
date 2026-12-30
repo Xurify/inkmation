@@ -5,7 +5,7 @@ export const meta = { seconds: 7.5, loop: false, paper: 'white', still: 6.4, alt
 const H = 52, GROUND = 142;
 
 export function draw(p, t, { kit }) {
-  const { span, ease, stride } = kit;
+  const { span, ease } = kit;
 
   p.drawOn(ease.inOut(span(t, 0, 2)), () => {
     p.ground(GROUND, 26, 298);
@@ -17,18 +17,19 @@ export function draw(p, t, { kit }) {
     });
   });
 
-  // The walk. One step cycle covers stride(H), so the feet hold the ground.
-  const from = 96, to = 238, go = span(t, 2.6, 5.4), x = from + (to - from) * go, walking = go > 0 && go < 1;
+  // The walk. stroll plants each foot, and the person says where the hand is, so the case stays in it.
+  const go = kit.stroll(t, { from: 90, to: 238, start: 2.7, seconds: 2.9, h: H });
   p.drawOn(span(t, 2.2, 2.7), () => p.patch(88, 124, 17, 24, { strength: 0.9 }));
-  if (t >= 2.6) {
-    p.drawOn(ease.out(span(t, 4.5, 5.2)), () => p.arrow([[89, 126], [130, 112], [172, 106], [206, 112]]));
-    const phase = walking ? (x - from) / stride(H) : null, swing = walking ? 0.05 * Math.sin(phase * Math.PI * 2) : 0, hand = [0.2 + swing, -0.34];
-    p.person(x, GROUND, { h: H, face: 1, walk: phase, right: hand, wash: 'ochre', blink: t > 5.9 && t < 6.05 });
-    p.part('case', () => p.at(x + hand[0] * H, GROUND + hand[1] * H, { rot: swing * 1.5 }, () => {
+  p.drawOn(ease.out(span(t, 4.5, 5.2)), () => p.arrow([[89, 126], [130, 112], [172, 106], [206, 112]]));
+  // Drawn standing in the doorway, and then off.
+  p.drawOn(span(t, 2.1, 2.7), () => {
+    const swing = go.going ? 0.05 * Math.sin(go.phase * Math.PI * 2) * go.far : 0;
+    const him = p.person(go.x, GROUND, { h: H, face: 1, walk: go, right: [0.2 + swing, -0.34], wash: 'ochre', blink: t > 5.9 && t < 6.05 });
+    p.part('case', () => p.at(...him.right, { rot: swing * 1.5 }, () => {
       p.curve([[-3, 3], [-2.6, 0], [2.6, 0], [3, 3]], { w: 1.2 });
       p.box(-8, 3, 16, 11, { w: 1.4, wash: '#8a5a34', washing: { strength: 1.8, loose: 0.3 } });
     }));
-  }
+  });
   // The phrase, not the lone letter: "z" on its own reads as a typo.
   const w = p.textWidth('z ', 17), whole = w + p.textWidth('práce', 17), x0 = 150 - whole / 2;
   p.drawOn(span(t, 5.4, 6.2), () => { p.write('z', x0, 169, { size: 17, tone: 'mark' }); p.write('práce', x0 + w, 169, { size: 17 }); });

@@ -1,0 +1,18 @@
+{
+  "tune": [
+    { "id": "sit", "loop": false, "seconds": 5, "paper": "cream", "text": "A tired man walks in, sits down on a chair and lets out a sigh.", "ask": ["Does he end up sitting on the chair, with bent knees and his weight on the seat?", "Do his feet stay put when they are on the ground?"] },
+    { "id": "tea", "loop": false, "seconds": 5, "paper": "white", "text": "A hand tips a teapot and fills a cup with tea.", "ask": ["Does a hand hold the teapot by its handle?", "Does the tea go from the spout into the cup?"] },
+    { "id": "cat", "loop": false, "seconds": 4, "paper": "sage", "text": "A cat crouches, jumps up onto a garden wall and settles there.", "ask": ["Is it clearly a cat in every pose?", "Does it crouch before the jump and land on top of the wall?"] },
+    { "id": "dog", "loop": true, "seconds": 4, "paper": "cream", "text": "A woman walks her dog on a lead down a street.", "ask": ["Does the lead join her hand to the dog's collar?", "Do the legs of both walk, not slide?"] },
+    { "id": "umbrella", "loop": true, "seconds": 4, "paper": "blue", "text": "Two friends share one umbrella in the rain.", "ask": ["Is somebody's hand on the handle?", "Is it dry under the umbrella?"] },
+    { "id": "grandad", "loop": false, "seconds": 5, "paper": "cream", "text": "A grandfather in an armchair reads a book to the child on his lap.", "ask": ["Are both sitting, the child on the lap?", "Can the grandfather see the pages?"] }
+  ],
+  "held": [
+    { "id": "plant", "loop": false, "seconds": 5, "paper": "white", "text": "A girl waters a small plant, and it grows a flower.", "ask": ["Does the water fall from the can onto the plant?", "Does the plant grow rather than swap?"] },
+    { "id": "bench", "loop": true, "seconds": 4, "paper": "sage", "text": "An old woman on a park bench throws crumbs to three pigeons.", "ask": ["Is she sitting on the bench?", "Are they clearly pigeons, on the ground?"] },
+    { "id": "ball", "loop": false, "seconds": 4, "paper": "cream", "text": "A boy runs up and kicks a ball away.", "ask": ["Does his foot meet the ball before it leaves?", "Does the ball fly or roll like a ball?"] },
+    { "id": "wake", "loop": false, "seconds": 5, "paper": "night", "text": "A man asleep in bed is woken by his alarm clock and sits up.", "ask": ["Is he lying in the bed at the start, under the cover?", "Does the clock ring before he sits up?"] },
+    { "id": "hug", "loop": false, "seconds": 4, "paper": "rose", "text": "Two old friends meet and hug.", "ask": ["Do the arms go round the other person?", "Is it clear whose arm is whose?"] },
+    { "id": "bike", "loop": true, "seconds": 3, "paper": "white", "text": "A woman rides a bicycle to work.", "ask": ["Are her feet on the pedals and hands on the handlebar?", "Do the wheels and the legs turn together?"] }
+  ]
+}

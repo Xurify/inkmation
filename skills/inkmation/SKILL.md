@@ -9,7 +9,7 @@ Four things together make a drawing look drawn. Lose one and it turns back into 
 
 1. **A line with a hand in it.** It swells and thins, misses the corner a little, and tapers off where the pen lifts.
 2. **Paint that does its own thing.** Washes sit slightly off the outline, pool at their edge and let the paper through.
-3. **Drawn time.** Twelve poses a second, each held long enough to see, with the boil running underneath.
+3. **Clean time.** A few clear poses with holds between them, and a calm boil running underneath.
 4. **Blank paper.** A drawing is mostly what you left out.
 
 The kit does 1 to 3. Your job is what to draw, what it means, and what to leave out.
@@ -18,9 +18,10 @@ The kit does 1 to 3. Your job is what to draw, what it means, and what to leave 
 
 This is a quick, light pen sketch, not a cartoon or a children's-book illustration. Drawings made on different days have to look like one set. Unless the user asks for another look:
 
-- **People are `p.person`,** or drawn to match it: a small round head about a quarter of the height, dot eyes, a short smile, thin line arms, the whole figure standing. If you need a hat or an apron, add it to that figure. No big heads, noses in profile, eyelashes, shaped hands or busts cut off at the waist.
+- **People are `p.person`, and dogs, cats and foxes are `p.animal`,** or drawn to match them: a small round head about a quarter of the height, dot eyes, a short smile, thin line arms, the whole figure standing. If you need a hat or an apron, add it to that figure. No big heads, noses in profile, eyelashes, shaped hands or busts cut off at the waist.
 - **Animals get the same care and no more:** a clear silhouette, a dot or a short curve for the eye, no human expression.
 - **The line is thin.** 1.8 at most, for the subject only. No heavy black contour round everything.
+- **A close-up is the same sketch, only nearer.** Slim wrists, a cuff as one line, no solid coloured sleeves, hands left the colour of the paper or barely tinted. Thick arms filled with paint look like a cartoon.
 - **Colour is pale and there is little of it.** Washes on light paper stay at or under 2. No bright fills, painted shines or cast shadows. Night scenes need stronger washes for the subject, but the rest stays quiet.
 - **Too polished is a fault too.** Put your drawing beside `from-work.js` and `title.js`. If it looks like it came from another book, simplify it.
 
@@ -30,6 +31,7 @@ This is a quick, light pen sketch, not a cartoon or a children's-book illustrati
 | --- | --- |
 | `assets/lib/inkkit.js` | The `Pen`, shapes, timing helpers, papers and inks |
 | `assets/lib/inkfont.js` | Single-line letters: A to Z, a to z, digits, punctuation, accents (Slovak, Czech, Estonian, German, French, Spanish and more) |
+| `assets/lib/inkhands.js` | The strokes `p.hand` draws from, traced from a real hand model by `tools/hands` in the repo. Do not edit |
 | `assets/lib/inksurface.js`, `inkstage.js` | Canvas and SVG output, and the stage the page and the renderer share |
 | `assets/stage/` | `stage.js` (`mountInk` for a web page) and `index.html` (a viewer) |
 | `assets/scenes/` | `starter.js` (copy this), `from-work.js` (explains one idea), `title.js` (handwriting and a person), `cat-window.js` and `lighthouse.js` (full loops) |
@@ -79,7 +81,8 @@ npm install --prefix <skill folder>                              # once: one pac
 node <skill>/scripts/render.mjs scene.js --still 2 --out out/a   # about half a second
 node <skill>/scripts/render.mjs scene.js --sheet 6               # six poses on one image
 node <skill>/scripts/render.mjs scene.js --still 2 --crop 100,60,50,30
-node <skill>/scripts/render.mjs scene.js --loopcheck
+node <skill>/scripts/render.mjs scene.js --motioncheck           # jumps, dead stops, things that pop in
+node <skill>/scripts/render.mjs scene.js --loopcheck             # for a loop
 ```
 
 Expect two or three rounds. Fix the biggest thing first: silhouette, then pose, then face, then colour.
@@ -123,9 +126,16 @@ These come from real misreadings in blind reviews of teaching pictures. For an e
 - [ ] There is blank paper. If every area has a wash, take half of them away.
 - [ ] Three line weights at most: about 1.8 for the subject, 1.2 for detail, 0.8 for hatching. `soft` for what is far.
 - [ ] Two or three hues, plus `mark` for the thing that matters.
-- [ ] Outlines that should hide things do. No line runs through a face or a body.
-- [ ] Nothing important within 12 units of the edge, and the subject fills most of the page.
+- [ ] Look at every contact first, close up with `--crop`: feet on the ground, hands on what they hold, a body on its seat, a paw on the wall. A gap or an overlap there spoils the drawing sooner than anything else.
+- [ ] In a close-up, you could do it with your own two hands, sitting there: the arms come from one body, and the thumb and fingers press on the thing from both sides.
+- [ ] You can tell whose arm is whose. Elbows and hands stay clear of faces, and of the edge of a coat, or the contact cannot be read.
+- [ ] Every leg that does something is seen doing it: no knee behind a skirt or a box, no hand on top of a knee.
+- [ ] Straight, stiff things stay straight: a long board or a pole gets `wobble: 0.3`.
+- [ ] A number in the request is the number in the drawing: count the steps, the drops, the knocks.
+- [ ] Outlines that should hide things do. No line runs through a face or a body. A horizon, a shelf or a window edge behind somebody is `soft`, and does not touch their head. A lead or a string goes clear of the animal's back and tail.
+- [ ] Nothing important within 12 units of the edge, and the subject fills most of the page: people 80 to 100 high, not 50.
 - [ ] Words are spelled right, accents too, with clear space round them.
 - [ ] Faces read at the delivered size, and look where the person is going.
 - [ ] Movement has poses that hold. If everything sways, make most of it stop.
-- [ ] A loop passes `--loopcheck`. A clip that ends holds its last pose for a second or more.
+- [ ] `--sheet 12`: you can tell the story from the poses alone, feet that are down do not slide, and nothing that is held leaves the hand.
+- [ ] `--motioncheck` finds nothing you did not mean. A loop passes `--loopcheck`. A clip that ends holds its last pose for a second or more.

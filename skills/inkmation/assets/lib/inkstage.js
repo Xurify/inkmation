@@ -6,7 +6,7 @@
 import * as kit from './inkkit.js';
 import { CanvasSurface, SvgSurface } from './inksurface.js';
 
-export const DEFAULTS = { size: [1280, 720], view: [320, 180], fps: 12, seconds: 4, loop: true, paper: 'cream', inks: {}, line: {} };
+export const DEFAULTS = { size: [1280, 720], view: [320, 180], fps: 24, seconds: 4, loop: true, paper: 'cream', inks: {}, line: {} };
 
 export function createStage(mod, { canvas, make, svg, clear = false, overrides = {} } = {}) {
   if (typeof mod.draw !== 'function') throw new Error('A scene must export draw(p, t, info).');
@@ -14,7 +14,7 @@ export function createStage(mod, { canvas, make, svg, clear = false, overrides =
   if (!base) throw new Error(`No paper called "${meta.paper}". Use one of ${Object.keys(kit.PAPERS).join(', ')}.`);
   const palette = { ...base, ...meta.inks }, opts = { palette, view: meta.view, clear };
   const surface = svg ? new SvgSurface({ ...opts, ...svg }) : new CanvasSurface(canvas, { ...opts, make, grain: meta.grain ?? 1 });
-  const pen = new kit.Pen(surface, { view: meta.view, dark: !!base.dark, ...meta.line, ...(svg ? { step: 2.4 } : {}) });
+  const pen = new kit.Pen(surface, { view: meta.view, dark: !!base.dark, hold: Math.max(1, Math.round(meta.fps / 6)), ...meta.line, ...(svg ? { step: 2.4 } : {}) });
   const frames = Math.max(1, Math.round(meta.seconds * meta.fps));
   const wrap = (f) => (meta.loop ? ((f % frames) + frames) % frames : kit.clamp(f, 0, frames - 1));
   let shown = 0, real = 0, drawn = -1;
