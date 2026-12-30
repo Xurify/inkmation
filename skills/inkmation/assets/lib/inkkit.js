@@ -247,6 +247,8 @@ const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0
 
 /** Where the near edge of the thing in a clasp goes, from the wrist, for a hand 22 long. */
 const NEAR_EDGE = 8;
+// How far from the wrist each finger, first to little, can still hook round an edge: measured on the posed hand, with a little give.
+const REACH = [21.5, 22, 21, 19.5];
 
 export class Pen {
   /** `surface` puts filled shapes on something: see inksurface.js. */
@@ -555,7 +557,10 @@ export class Pen {
    */
   hand(x, y, { size = 22, rot = 0, flip = false, hold = 'grip', open = 0, width, arm, cuff, around, wash, name = 'hand' } = {}) {
     const steps = HANDS[hold]; if (!steps) throw new Error(`p.hand: hold is one of ${Object.keys(HANDS).join(', ')}.`);
-    const its = steps[Math.round(clamp(open) * (steps.length - 1))], k = size / 22, outer = this.m, tips = {};
+    const k = size / 22, edge = NEAR_EDGE + width / k, all = steps[Math.round(clamp(open) * (steps.length - 1))];
+    // Behind something held, the fingers are out of sight: only the ends that hook round its far edge show.
+    const its = hold === 'clasp' && width ? { ...all, fill: all.fill.map((f) => f.map(([a, b]) => [Math.min(a, edge), b])), lines: all.lines.filter((_, i) => all.wrist.includes(i)) } : all;
+    const outer = this.m, tips = {};
     const flesh = { line: false, wash, washing: { loose: 0.2, shift: [0.3, 0.3], strength: 0.8 } }, line = { w: 1.25 * clamp(size / 50, 0.72, 1), wobble: 0.35, taper: 0.1 };
     const lay = ({ fill, nails }) => { fill.forEach((f) => this.shape(f, flesh)); if (size >= 45) nails.forEach((n) => this.curve(n, { w: 0.75, wobble: 0.3 })); };
     // The forearm, from the wrist outwards, in the hand's own coordinates: its two edges run on into the hand without a join.
@@ -576,7 +581,7 @@ export class Pen {
       if (around) { const m = this.m; this.m = outer; try { this.part('held', () => around(tips)); } finally { this.m = m; } }
       its.front.forEach((piece, i) => {
         // The end of each finger in a clasp slides to the far edge of what is held. Out of reach, they stay behind it.
-        const slide = i && width ? NEAR_EDGE + width / k - its.rim[i - 1] : 0; if (slide > 10 + 2 * i) return;
+        const slide = i && width ? edge - its.rim[i - 1] : 0; if (i && width && edge > REACH[i - 1]) return;
         this.at(slide, 0, {}, () => { lay(piece); piece.lines.forEach((l, j) => { const n = its.on.findIndex((o) => o && o[0] === i && o[1] === j); this.curve(n < 0 ? l : [...from(n).slice(0, -1), ...l.slice(1)], i ? line : { ...line, taper: 0.03 }); }); });
       });
       // A cuff is one curved line round the arm, so far up it from the wrist.

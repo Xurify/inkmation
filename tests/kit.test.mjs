@@ -299,13 +299,14 @@ test('each fingertip of a clasp is one closed outline, with no loose end inside 
   const gaps = (hands) => hands.clasp[0].front.slice(1).map(({ lines: [l, ...more] }) => more.length ? Infinity : Math.hypot(l[0][0] - l.at(-1)[0], l[0][1] - l.at(-1)[1]));
   assert.equal(gaps(HANDS).length, 4); assert.ok(Math.max(...gaps(HANDS)) < 0.1, `${gaps(HANDS)}`);
 });
-test('the fingertips of a clasp come round the far edge, wherever that is', () => {
-  for (const width of [50, 60, 80]) {
+test('the fingertips of a clasp come round the far edge, as far as a real finger reaches', () => {
+  for (const [width, fingers] of [[36, 4], [45, 4], [51, 3], [60, 0], [80, 0]]) {
     const size = 88, k = size / 22, edge = 20 + 8 * k + width, out = run((p) => p.hand(20, 90, { hold: 'clasp', size, width, around: () => p.line([10, 10], [30, 10], { tone: 'red' }) }), 0, { wobble: 0, boil: 0 });
-    const at = out.findIndex((i) => i.tone === 'red'), tips = out.slice(at + 1).filter((i) => i.line).map((i) => i.line.pts.map((q) => q[0])).filter((x) => Math.max(...x) > edge && Math.min(...x) < edge);
+    const at = out.findIndex((i) => i.tone === 'red'), closed = ({ pts }) => Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1, tips = out.slice(at + 1).filter((i) => i.line && closed(i.line)).map((i) => i.line.pts.map((q) => q[0])).filter((x) => Math.max(...x) > edge && Math.min(...x) < edge);
     const arm = run((p) => p.hand(20, 90, { hold: 'clasp', size, width }), 0, { wobble: 0, boil: 0 }).filter((i) => i.line).map((i) => i.line.pts).filter((l) => l[0][0] < 24 && l[0][1] > 90);
     assert.ok(arm.length === 1 && Math.max(...arm[0].map((q) => q[0])) < edge, 'the lower edge of the hand stays behind what it holds');
-    assert.ok(tips.length >= 4, `${tips.length} of 4 fingers at width ${width}`);
+    assert.equal(tips.length, fingers, `at width ${width}`);
+    assert.ok(out.slice(0, at).filter((i) => i.line).every((i) => Math.max(...i.line.pts.map((q) => q[0])) < edge), 'nothing of the hidden fingers sticks out past the far edge');
   }
   assert.throws(() => run((p) => p.hand(0, 0, { hold: 'fist' })), /hold is one of/);
 });
